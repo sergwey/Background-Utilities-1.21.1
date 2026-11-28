@@ -238,7 +238,7 @@ public final class EffectToolNetwork {
         if (!player.hasPermissions(REQUIRED_LEVEL)) return;
 
         Mode mode = payload.mode();
-        boolean self = mode == Mode.SELF || mode == Mode.SELF_AUTO_ROTATE;
+        boolean self = mode == Mode.SELF;
         if (!EffectPlacement.storable(mode) && !self) return;
         if (payload.config().effectPath().isBlank()) return;
 
@@ -286,7 +286,7 @@ public final class EffectToolNetwork {
         String anchor = "";
         if (mode == Mode.ACCURATE) {
             UUID placed = EffectAnchor.place(player.serverLevel(), payload.x(), payload.y(),
-                    payload.z());
+                    payload.z(), payload.yaw(), payload.pitch());
             if (placed == null) return;
             anchor = placed.toString();
         }
@@ -301,7 +301,7 @@ public final class EffectToolNetwork {
         // entity stood — so without this there is no way to answer "which effects are on this mob",
         // and an effect attached to one could never be sent again when the mob came back into view.
         String target = "";
-        if (mode == Mode.ENTITY || mode == Mode.ENTITY_AUTO_ROTATE) {
+        if (mode == Mode.ENTITY) {
             Entity aimed = player.serverLevel().getEntity(payload.targetEntityId());
             if (aimed == null) return;
             target = aimed.getUUID().toString();
@@ -324,7 +324,7 @@ public final class EffectToolNetwork {
                 payload.z(), payload.yaw(), payload.pitch(), targetId, payload.face(),
                 payload.subLevel(), payload.config());
         // A personal effect — the slider at zero — is for one player and no one else: the entity it
-        // was aimed at in the two entity modes, and the placer everywhere else — see
+        // was aimed at in entity mode, and the placer everywhere else — see
         // PlacedEffect.personalAudience. The row is stored as usual, so it survives a reload and is
         // replayed to that player, but no other client is told about it. For a screen shader that is
         // the only place the decision can be made at all: Photon submits a post effect for the whole

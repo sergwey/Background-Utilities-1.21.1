@@ -139,8 +139,8 @@ public record EffectAttachment(
                 ? Kind.SUBLEVEL
                 : switch (mode) {
                     case BLOCK, BLOCK_SIDE -> Kind.BLOCK;
-                    case ENTITY, ENTITY_AUTO_ROTATE -> Kind.ENTITY;
-                    case SELF, SELF_AUTO_ROTATE -> Kind.SELF;
+                    case ENTITY -> Kind.ENTITY;
+                    case SELF -> Kind.SELF;
                     default -> Kind.POINT;
                 };
 

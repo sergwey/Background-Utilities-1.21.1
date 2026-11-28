@@ -303,8 +303,8 @@ dependencies {
     // Photon-backed feature simply switches off when the mod is absent, so nothing here may be
     // jarJar'd or declared implementation.
     //
-    // Transitives off, deliberately. The POM pins ldlib2 2.2.40, and this build already runs
-    // 2.2.41 under implementation; letting Photon's transitive pull in would put two versions on
+    // Transitives off, deliberately. The POM pins ldlib2 2.2.45, and this build already runs
+    // 2.2.48 under implementation; letting Photon's transitive pull in would put two versions on
     // the compile classpath and let javac pick a method from either. Photon also brings
     // kilagraph, which is Photon's own runtime concern, not ours to compile against.
     //

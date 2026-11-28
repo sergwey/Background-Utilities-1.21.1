@@ -119,7 +119,7 @@ public final class EffectToolClick {
         double z;
 
         switch (config.mode()) {
-            case Mode.SELF, Mode.SELF_AUTO_ROTATE -> {
+            case Mode.SELF -> {
                 // A self effect attaches to the player, so the point is only where they are standing
                 // when they ask for it; the effect follows them from there.
                 x = player.getX();
@@ -127,7 +127,7 @@ public final class EffectToolClick {
                 z = player.getZ();
                 target = player.getId();
             }
-            case Mode.ENTITY, Mode.ENTITY_AUTO_ROTATE -> {
+            case Mode.ENTITY -> {
                 // The entity the crosshair is on, as the game itself picked it. An entity mode with
                 // nothing under the crosshair has nothing to attach to and places nothing.
                 Entity aimed = look.target();

@@ -8,9 +8,9 @@ NeoForge 1.21.1.
 
 1. Minecraft **1.21.1** with **NeoForge 21.1.250** or newer.
 2. Put the jar from this release into your `mods/` folder, together with:
-   - **ldlib2 2.2.41 or newer** — required, the menus and their widgets
+   - **ldlib2 2.2.48 or newer** — required, the menus and their widgets
    - **Ember's Text API 3.0.3 or newer** — required, every styled line of chat, log and name
-   - **Photon 2.2.7 or newer** — optional; without it the effect tool configures and previews but
+   - **Photon 2.2.11.a or newer** — optional; without it the effect tool configures and previews but
      places nothing
    - **Symbol Chat** — optional; it is a Fabric mod, so it also needs Sinytra Connector and the
      Forgified Fabric API, and it adds the symbol buttons in the item editor and administrator notes

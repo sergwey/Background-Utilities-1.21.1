@@ -74,10 +74,24 @@ public final class EffectAnchor {
      * @return the new display's UUID, or null when the level could not make one
      */
     public static UUID place(ServerLevel level, double x, double y, double z) {
+        return place(level, x, y, z, 0.0F, 0.0F);
+    }
+
+    /**
+     * {@return a blank display at a point, facing the way the placement was aimed}
+     *
+     * <p>The rotation matters for an accurate effect with auto-rotation: Photon turns the effect by
+     * the anchor entity's own facing, and a display created with no rotation would have every
+     * auto-rotation option resolve to the same fixed angle.
+     */
+    public static UUID place(ServerLevel level, double x, double y, double z, float yaw,
+                             float pitch) {
         Display.ItemDisplay display = EntityType.ITEM_DISPLAY.create(level);
         if (display == null) return null;
 
         display.setPos(x, y, z);
+        display.setYRot(yaw);
+        display.setXRot(pitch);
         display.setOldPosAndRot();
         // Nothing else in the world should be able to move it: an anchor is a place, and an anchor
         // that drifted would take every effect attached to it along with it.
@@ -182,8 +196,22 @@ public final class EffectAnchor {
      * @return the entity to attach to, or null when there is nothing to attach to yet
      */
     public static Entity ensure(ServerLevel level, String uuid, double x, double y, double z) {
+        return ensure(level, uuid, x, y, z, 0.0F, 0.0F);
+    }
+
+    /** {@return the display an effect hangs off, making one with the placement's facing if needed} */
+    public static Entity ensure(ServerLevel level, String uuid, double x, double y, double z,
+                                float yaw, float pitch) {
         Entity existing = find(level, uuid);
-        if (existing != null) return existing;
+        if (existing != null) {
+            // A display made before accurate anchors carried a facing has no yaw or pitch, and an
+            // entity that has been moved may have been turned; the placement's own aim is the one
+            // the auto-rotation is computed from.
+            existing.setYRot(yaw);
+            existing.setXRot(pitch);
+            existing.setOldPosAndRot();
+            return existing;
+        }
 
         Vec3 want = lastSeen(uuid);
         if (want == null) want = new Vec3(x, y, z);
@@ -197,7 +225,7 @@ public final class EffectAnchor {
             return null;
         }
 
-        UUID placed = place(level, want.x, want.y, want.z);
+        UUID placed = place(level, want.x, want.y, want.z, yaw, pitch);
         return placed == null ? null : find(level, placed.toString());
     }
 

@@ -12,6 +12,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Slider;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import dev.vfyjxf.taffy.style.AlignContent;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
@@ -29,6 +30,7 @@ import net.xlebupaksa.backutils.client.EffectToolSlot;
 import net.xlebupaksa.backutils.client.PhotonFx;
 import net.xlebupaksa.backutils.item.EffectToolConfig;
 import net.xlebupaksa.backutils.item.EffectToolItem;
+import net.xlebupaksa.backutils.item.EffectToolPlacement;
 import net.xlebupaksa.backutils.network.EffectToolConfigPayload;
 import net.xlebupaksa.backutils.network.EffectToolFeedbackPayload;
 import net.xlebupaksa.backutils.network.EffectToolNetwork;
@@ -179,6 +181,23 @@ public final class EffectToolScreen extends Screen {
     }
 
     /**
+     * A selector that refuses to open while the current mode cannot use auto-rotation.
+     *
+     * <p>The base selector opens on a mouse-down listener of its own, so disabling the element
+     * alone does not make it read-only. This guard is in front of that listener and is what makes
+     * the dimmed row inert as well as grey.
+     */
+    private static final class AutoRotateSelector extends Selector<String> {
+        @Override
+        protected void onMouseDown(UIEvent event) {
+            if (instance != null
+                    && EffectToolPlacement.supportsAutoRotate(instance.chosenMode)) {
+                super.onMouseDown(event);
+            }
+        }
+    }
+
+    /**
      * Opens the screen on a tool, named by the address the server is told about.
      *
      * <p>The tool travels with the address because an address is only a place. What the screen is about is the
@@ -235,13 +254,14 @@ public final class EffectToolScreen extends Screen {
             if (instance == null) return;
             instance.chosenMode = EffectToolConfig.Mode.byKey(key).result()
                     .orElse(EffectToolConfig.Mode.NONE);
+            instance.refreshAutoRotateAvailability();
             instance.refreshStatus();
         });
 
-        // The four values as the spec names them, none included: the plain entity mode resolves to
-        // none by itself, so a tool being configured can hold it and see it named. Keys again, and
-        // read back by key again.
-        built.autoRotate = new Selector<>();
+        // The three modes that attach to an entity or the player read this value; the block modes
+        // and an unchosen tool show it disabled rather than hiding it, so the setting stays where
+        // the operator expects it.
+        built.autoRotate = new AutoRotateSelector();
         built.autoRotate.layout(l -> l.flex(1).height(ROW));
         built.autoRotate.setCandidates(EffectToolConfig.AutoRotate.ALL.stream()
                 .map(EffectToolConfig.AutoRotate::key).toList());
@@ -441,7 +461,7 @@ public final class EffectToolScreen extends Screen {
      * "unlimited", which is what every tool written before this setting existed does — the client's
      * own view decides what is drawn — and the bottom is "personal", which is not a distance of zero
      * blocks but a statement about who may be told about the effect at all: the entity it was aimed
-     * at in the two entity modes, and the placer everywhere else, wherever either stands. Everything
+     * at in entity mode, and the placer everywhere else, wherever either stands. Everything
      * between is a distance in blocks, and a bare number is read as one because the caption beside it
      * says what.
      *
@@ -615,6 +635,8 @@ public final class EffectToolScreen extends Screen {
         ItemStack stack = tool();
         if (stack.isEmpty()) {
             built.apply.setActive(false);
+            chosenMode = EffectToolConfig.Mode.NONE;
+            refreshAutoRotateAvailability();
             // The controls stay where they are, showing what they last held. They used to be hidden
             // outright, and that is the wrong failure: a screen with every field gone, one red line
             // and a live-looking Apply reads as a broken screen rather than as a slot with no tool in
@@ -650,6 +672,7 @@ public final class EffectToolScreen extends Screen {
         built.renderDistance.setValue(positionFor(config.renderDistance()), false);
         writeRenderDistance(built, config.renderDistance());
 
+        refreshAutoRotateAvailability();
         refreshStatus();
     }
 
@@ -919,9 +942,24 @@ public final class EffectToolScreen extends Screen {
         built.mode.setDisplay(true);
         built.autoRotate.setDisplay(true);
         built.renderDistance.setDisplay(true);
+        refreshAutoRotateAvailability();
         // The list is a way of filling the path box in, so it goes with the boxes: refreshEffects is
         // what decides whether this client has any effects to offer at all.
         built.effects.setDisplay(!built.effects.getCandidates().isEmpty());
+    }
+
+    /**
+     * Enables the auto-rotation dropdown only for the modes whose attachment can use it.
+     *
+     * <p>It stays on screen when it does not apply: hiding it would move the rows below it every
+     * time the mode changed, and an operator comparing modes would have to hunt for the setting.
+     * The dimming and the disabled state are what say it is not part of this mode.
+     */
+    private void refreshAutoRotateAvailability() {
+        boolean available = EffectToolPlacement.supportsAutoRotate(chosenMode);
+        built.autoRotate.setActive(available);
+        built.autoRotate.style(style -> style.opacity(available ? 1.0F : 0.4F));
+        if (!available && built.autoRotate.isOpen()) built.autoRotate.hide();
     }
 
     /**

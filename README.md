@@ -125,12 +125,12 @@ format, and the two libraries are separate.
 
 Minecraft 1.21.1, NeoForge 21.1.250, Java 21, and:
 
-- [ldlib2] 2.2.41 — the menus and their widgets (required)
+- [ldlib2] 2.2.48 — the menus and their widgets (required)
 - [Ember's Text API] 3.0.3 — every styled line of chat, log and name (required)
 
 Optional, each one switching a feature off rather than breaking anything:
 
-- Photon 2.2.7 — the particles the effect tool places. Without it the tool still configures and
+- Photon 2.2.11.a — the particles the effect tool places. Without it the tool still configures and
   previews, and nothing is placed.
 - [Sable] 2.0.6 — the moving structures a block placement can be attached to, so that an effect on a
   hull follows it. Sable itself is never compiled against and never bundled: this mod builds against

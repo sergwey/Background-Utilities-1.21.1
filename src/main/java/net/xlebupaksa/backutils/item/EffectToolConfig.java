@@ -135,8 +135,8 @@ public record EffectToolConfig(
      *
      * <p>The shorter way in for the many callers that have no opinion about auto-rotation: a screen
      * writing a tool it did not touch, and a test building one to ask about something else. It fills
-     * the field with {@link AutoRotate#DEFAULT} rather than {@code NONE}, because a stored none is
-     * not the same tool as a stored default once an auto-rotate mode reads it.
+     * the field with {@link AutoRotate#DEFAULT} rather than {@code NONE}: a tool with no choice made
+     * still has a visible, editable auto-rotation as soon as a mode that supports one is chosen.
      */
     public static EffectToolConfig of(Mode mode, int lifetimeTicks, int maxDistance,
                                       String effectPath,
@@ -247,8 +247,9 @@ public record EffectToolConfig(
     /**
      * {@return this configuration with another auto-rotation chosen}
      *
-     * <p>{@link AutoRotate#NONE} is a value this accepts: it is what a tool that attaches without
-     * auto-rotation stores, and what keeps the mode and the rotation independently editable.
+     * <p>{@link AutoRotate#NONE} is a value this accepts: it is the dropdown's way of turning
+     * auto-rotation off for a mode that supports it, and the value a tool that has not chosen one
+     * starts with.
      */
     public EffectToolConfig withAutoRotate(AutoRotate newAutoRotate) {
         return of(mode, newAutoRotate, lifetimeTicks, maxDistance, effectPath, scale, rotation,
@@ -374,15 +375,23 @@ public record EffectToolConfig(
         NONE("backutils.effect_tool.mode.none"),
         BLOCK("backutils.effect_tool.mode.block"),
         BLOCK_SIDE("backutils.effect_tool.mode.block_side"),
-        ENTITY_AUTO_ROTATE("backutils.effect_tool.mode.entity_auto_rotate"),
         ENTITY("backutils.effect_tool.mode.entity"),
-        SELF_AUTO_ROTATE("backutils.effect_tool.mode.self_auto_rotate"),
         SELF("backutils.effect_tool.mode.self"),
         ACCURATE("backutils.effect_tool.mode.accurate");
 
         /** The order the selector offers them in, which is the spec's own. */
-        public static final List<Mode> ALL = List.of(NONE, BLOCK, BLOCK_SIDE, ENTITY_AUTO_ROTATE,
-                ENTITY, SELF_AUTO_ROTATE, SELF, ACCURATE);
+        public static final List<Mode> ALL = List.of(NONE, BLOCK, BLOCK_SIDE, ENTITY, SELF, ACCURATE);
+
+        /**
+         * Names of the two modes that this build no longer has.
+         *
+         * <p>Auto-rotation is now a setting of the three modes that support it, not a mode of its
+         * own. Old tools and stored rows still say these names; reading them as an unknown mode
+         * would turn every one of those tools blank, so they are read as their base mode and the
+         * stored auto-rotation setting beside them is kept.
+         */
+        private static final String LEGACY_ENTITY_AUTO_ROTATE = "ENTITY_AUTO_ROTATE";
+        private static final String LEGACY_SELF_AUTO_ROTATE = "SELF_AUTO_ROTATE";
 
         /**
          * Stored by name rather than by ordinal: an ordinal would silently change meaning the day a
@@ -417,6 +426,12 @@ public record EffectToolConfig(
          * for the vocabulary they take.
          */
         public static DataResult<Mode> byName(String name) {
+            if (LEGACY_ENTITY_AUTO_ROTATE.equalsIgnoreCase(name)) {
+                return DataResult.success(ENTITY);
+            }
+            if (LEGACY_SELF_AUTO_ROTATE.equalsIgnoreCase(name)) {
+                return DataResult.success(SELF);
+            }
             for (Mode mode : values()) {
                 if (mode.name().equalsIgnoreCase(name)) return DataResult.success(mode);
             }
@@ -433,13 +448,16 @@ public record EffectToolConfig(
     }
 
     /**
-     * How an attached effect is turned as the world moves on: the parameter the spec's auto-rotate
-     * modes are set with.
+     * How an attached effect is turned as the world moves on.
      *
      * <p>Our own type rather than Photon's, and named for Photon's values because it is the argument
      * Photon is finally handed. The integration is a reflection-backed seam that is only loaded when
-     * Photon is present, so a tool whose mode names one of these has to be able to say which one it
-     * means without Photon's classes on the classpath at all.
+     * Photon is present, so a tool has to be able to say which one it means without Photon's classes
+     * on the classpath at all.
+     *
+     * <p>It is a setting of the precise, self and entity modes, not a mode of its own. The other
+     * modes either have no attachment that can turn or, for a block, have an executor with no
+     * auto-rotation to apply.
      *
      * <p>Stored by name, as the mode is, so reordering this list cannot change what a world holds.
      */
@@ -447,18 +465,19 @@ public record EffectToolConfig(
 
         /** No auto-rotation: the effect keeps the rotation it was given and stays there. */
         NONE("backutils.effect_tool.autorotate.none"),
-        /** Turns to face the way the effect's own owner is facing. */
+        /** Turns with the anchor's forward direction. */
         FORWARD("backutils.effect_tool.autorotate.forward"),
-        /** Turns to look at whoever is nearest, which is how a beam follows a player. */
+        /** Turns with the anchor's look direction, which is its head rather than its body. */
         LOOK("backutils.effect_tool.autorotate.look"),
-        /** Turns about its own x axis, which is what the configured rotation is a rotation in. */
+        /** Turns with the anchor's body yaw, which is what Photon's XROT reads. */
         XROT("backutils.effect_tool.autorotate.xrot");
 
         /**
-         * What a tool that has chosen nothing auto-rotates by, and what
-         * {@code ENTITY_AUTO_ROTATE} is promoted to when it is handed a stored {@link #NONE}: the
-         * spec gives that mode no none, and a mode that quietly did nothing is worse than a
-         * default an operator can see and change.
+         * What a tool that has chosen nothing auto-rotates by.
+         *
+         * <p>It is only a starting value for the three modes that support auto-rotation; a stored
+         * {@link #NONE} is a real choice and is not promoted, so an operator can turn the setting
+         * off from the dropdown.
          */
         public static final AutoRotate DEFAULT = XROT;
 

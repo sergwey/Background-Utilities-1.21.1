@@ -150,7 +150,7 @@ public class EffectReplay {
      * {@return true when this player is one of the players an effect is for}
      *
      * <p>Personal effects — the slider at zero — are sent only to the player they are for, which is
-     * the target entity in the two entity modes and the placer everywhere else: see
+     * the target entity in entity mode and the placer everywhere else: see
      * {@link PlacedEffect#personalAudience()}. This is the whole of their enforcement, because a
      * screen shader is submitted for the whole client and a client that is told about one cannot
      * decide not to draw it.
@@ -267,8 +267,7 @@ public class EffectReplay {
         EffectPlacement where = effect.placement();
         int target = EffectPlacedPayload.NO_ENTITY;
 
-        if (where.mode() == EffectToolConfig.Mode.ENTITY
-                || where.mode() == EffectToolConfig.Mode.ENTITY_AUTO_ROTATE) {
+        if (where.mode() == EffectToolConfig.Mode.ENTITY) {
             // An effect on a mob and no mob to name: a row written before entities were recorded by
             // identity, a row whose identity is not one at all, or one whose mob is not in this level.
             // Sent as nothing it would be attached to the player instead, which is a different effect in
@@ -283,7 +282,7 @@ public class EffectReplay {
             target = entity.getId();
         } else if (effect.anchorUuid() != null && !effect.anchorUuid().isBlank()) {
             Entity display = EffectAnchor.ensure(level, effect.anchorUuid(), where.centreX(),
-                    where.centreY(), where.centreZ());
+                    where.centreY(), where.centreZ(), where.yaw(), where.pitch());
             if (display == null) return;
             if (!display.getUUID().toString().equals(effect.anchorUuid())) {
                 store.updateAnchor(effect.id(), display.getUUID().toString());

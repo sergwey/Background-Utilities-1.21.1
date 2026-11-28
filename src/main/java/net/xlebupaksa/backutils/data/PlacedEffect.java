@@ -88,7 +88,7 @@ public record PlacedEffect(
     /**
      * {@return the player a personal effect is for, or null when it is for nobody}
      *
-     * <p><b>Personal means the target, not the placer.</b> The two entity modes hang the effect off an
+     * <p><b>Personal means the target, not the placer.</b> The entity mode hangs the effect off an
      * entity, so one aimed at a player is that player's alone — the case a screen shader exists for —
      * and one aimed at a mob is nobody's, because a mob has no screen to put it on. Every other mode
      * has no target entity to be for, and falls back to the player who placed the effect.
@@ -98,8 +98,7 @@ public record PlacedEffect(
      */
     public String personalAudience() {
         if (placement != null
-                && (placement.mode() == EffectToolConfig.Mode.ENTITY
-                        || placement.mode() == EffectToolConfig.Mode.ENTITY_AUTO_ROTATE)
+                && placement.mode() == EffectToolConfig.Mode.ENTITY
                 && targetUuid != null && !targetUuid.isBlank()) {
             return targetUuid;
         }

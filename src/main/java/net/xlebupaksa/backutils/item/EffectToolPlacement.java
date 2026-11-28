@@ -99,10 +99,10 @@ public final class EffectToolPlacement {
     /**
      * {@return true when this tool's mode has a preview yet}
      *
-     * <p>The two block modes are previewed as a cube. The two entity modes are previewed as the
-     * outline of the entity they would attach to, which is a different question — whether a look
-     * met an entity — and is asked through {@link #previewsEntity}. The two self modes are
-     * previewed as the outline of the holder, and accurate as a mark at the point it would use.
+     * <p>The two block modes are previewed as a cube. The entity mode is previewed as the outline
+     * of the entity it would attach to, which is a different question — whether a look met an
+     * entity — and is asked through {@link #previewsEntity}. Self is previewed as the outline of
+     * the holder, and accurate as a mark at the point it would use.
      */
     public static boolean previews(EffectToolConfig config) {
         return previewsCube(config) || previewsEntity(config) || previewsSelf(config)
@@ -137,19 +137,17 @@ public final class EffectToolPlacement {
      * chosen no target, and drawing an outline for it would say it had.
      */
     public static boolean previewsEntity(EffectToolConfig config) {
-        return config.mode() == EffectToolConfig.Mode.ENTITY
-                || config.mode() == EffectToolConfig.Mode.ENTITY_AUTO_ROTATE;
+        return config.mode() == EffectToolConfig.Mode.ENTITY;
     }
 
     /**
      * {@return true when this mode attaches to the holder rather than to something aimed at}
      *
-     * <p>Both self modes answer yes: the only difference between them is whether the effect
-     * auto-rotates, which is a property of the attachment rather than of where it goes.
+     * <p>The one self mode answers yes: where the effect goes and whether it auto-rotates are two
+     * settings, not two modes.
      */
     public static boolean previewsSelf(EffectToolConfig config) {
-        return config.mode() == EffectToolConfig.Mode.SELF
-                || config.mode() == EffectToolConfig.Mode.SELF_AUTO_ROTATE;
+        return config.mode() == EffectToolConfig.Mode.SELF;
     }
 
     /** {@return true when this mode is previewed as a mark at one exact point} */
@@ -177,32 +175,35 @@ public final class EffectToolPlacement {
     }
 
     /**
+     * {@return true when this mode can use the auto-rotation setting}
+     *
+     * <p>The three modes that attach to an entity or to the player: precise, self and entity. The
+     * block modes hang off a block, whose executor has no auto-rotation to apply, and {@code NONE}
+     * has not chosen an attachment at all.
+     */
+    public static boolean supportsAutoRotate(EffectToolConfig.Mode mode) {
+        return mode == EffectToolConfig.Mode.ACCURATE
+                || mode == EffectToolConfig.Mode.SELF
+                || mode == EffectToolConfig.Mode.ENTITY;
+    }
+
+    /**
      * {@return the auto-rotation the effect of this mode would be attached with}
      *
      * <p>The one place a mode and a stored value become an {@link AutoRotate}, so the value the
      * selector shows and the value the effect will be attached with cannot drift apart.
      *
-     * <p><b>Only the two modes whose names say "auto-rotate" rotate.</b> Every other mode attaches
-     * with {@link AutoRotate#NONE}, whatever the tool stores: the spec gives auto-rotation to those
-     * two and to nothing else, and an effect that turned because a selector was left where it was
-     * would be a setting the operator never made. That is not a small matter for the modes it
-     * affects — a block effect that spins, or an accurate one, is a bug report rather than a
-     * feature — and it was one, because every mode but the plain entity one used to read the stored
-     * value and the stored default is a rotation.
-     *
-     * <p>The auto-rotating modes answer the stored value, except that a stored {@code NONE} is
-     * promoted to {@link AutoRotate#DEFAULT}. The spec gives those modes no none: resolving one to
-     * none would silently drop the feature the mode exists for. Promoting keeps {@code NONE} a legal
-     * stored value — a tool that has chosen no mode yet holds it, and the plain mode resolves to it.
+     * <p>Only the three modes that support auto-rotation read the stored value: precise, self and
+     * entity. The block modes attach with {@link AutoRotate#NONE}, whatever the tool stores, because
+     * a block effect that spins because a selector was left where it was is a setting the operator
+     * never made. {@link AutoRotate#NONE} is a real choice in the three supported modes now that
+     * auto-rotation is a dropdown setting rather than a separate mode; it is returned as itself
+     * rather than promoted to a default.
      */
     public static AutoRotate autoRotateFor(EffectToolConfig config) {
-        return switch (config.mode()) {
-            case ENTITY_AUTO_ROTATE, SELF_AUTO_ROTATE -> {
-                AutoRotate stored = config.autoRotate();
-                yield stored == null || stored == AutoRotate.NONE ? AutoRotate.DEFAULT : stored;
-            }
-            default -> AutoRotate.NONE;
-        };
+        if (!supportsAutoRotate(config.mode())) return AutoRotate.NONE;
+        AutoRotate stored = config.autoRotate();
+        return stored == null ? AutoRotate.DEFAULT : stored;
     }
 
     /**
