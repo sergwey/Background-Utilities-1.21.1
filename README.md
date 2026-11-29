@@ -90,10 +90,12 @@ log, and a pair of tools for placing and removing visual effects.
   opens pages of fifty-four slots kept in this player's own game directory — as many as you store,
   a page existing once it holds something or has a name — so the same
   library follows them from world to world and from server to server. The pages are files, not a
-  container: nothing is stored on a server and nothing is asked of one. Items move between a page and
-  the player's inventory in creative only, because that is the only place the game accepts an
-  inventory the client changed by itself; outside creative the library opens read-only, with the slots
-  it will refuse tinted, and a page can still be rearranged, since that never leaves the client. A
+  container: nothing is stored on a server and nothing is asked of one. In creative, items move between
+  a page and the player's inventory. Outside creative the library is save-only: click an inventory
+  stack and then an empty page slot, or shift-click the stack, to save a copy into the page. The
+  inventory keeps the original, because a client cannot make a survival server agree that an item left
+  it; nothing can be taken out of the page, and a page can still be rearranged because that never
+  leaves the client. A
   page written by another version of the game is offered as a page rather than read as items: an older
   one can be taken on as this version or discarded, a newer one only discarded, and until then its file
   is not written at all. A slot
@@ -380,8 +382,9 @@ used, and `cleanMouseTweaksMods` removes it again. The version is a property in 
 Nothing here is compiled against, bundled or required: it is a mod to test beside this one.
 
 What is worth checking there: that a stack dragged across a page's slots lands where Mouse Tweaks would
-put it, that a shift-drag fills a row, and that outside creative nothing crosses between a page and the
-player's inventory however it is dragged.
+put it, that a shift-drag fills a row, and that outside creative clicking or shift-clicking an inventory
+stack can save a copy into an empty page slot but nothing can be dragged out of the page into the
+player's inventory.
 
 [Mouse Tweaks]: https://modrinth.com/mod/mouse-tweaks
 

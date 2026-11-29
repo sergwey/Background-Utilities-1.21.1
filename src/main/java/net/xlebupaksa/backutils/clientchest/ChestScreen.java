@@ -33,11 +33,12 @@ import java.util.function.IntPredicate;
  * out of a page has really been put in the player's inventory and the server has to agree.
  *
  * <p>Outside creative the screen still opens, and still lets the page be rearranged, because moving an
- * item between two slots of a file is entirely local. What it refuses is anything that would move an
- * item between the page and the player's inventory: the server drops creative slot packets from a
- * player who is not in creative, so an item taken out would be a picture of an item nobody has, and
- * the player's inventory would drift from the server's for as long as the screen is open. The refused
- * slots are tinted, so the rule is visible rather than mysterious.
+ * item between two slots of a file is entirely local. It also lets an inventory stack be <em>saved</em>
+ * into an empty page slot, as a copy: the item stays in the server's inventory, where a survival
+ * client cannot remove it, and the page gains what it held. Nothing is ever taken out of a page outside
+ * creative, because a taken item would be one the server never heard of and the player's inventory
+ * would drift from the server's for as long as the screen is open. A stack chosen for saving is
+ * outlined rather than removed, and a page slot whose tag cannot be read stays tinted.
  */
 public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
 
@@ -57,6 +58,16 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
 
     /** Whether the name box had the focus at the last tick, so losing it can commit what was typed. */
     private boolean nameBoxHadFocus;
+
+    /**
+     * The menu slot of an inventory stack chosen to be copied into this page, or -1.
+     *
+     * <p>Outside creative the player's inventory is the server's, not this screen's, so a saved stack
+     * is copied rather than moved: the file gains it and the inventory keeps it. The highlight is the
+     * whole visible state of that choice; no cursor stack is invented, because there is no server to
+     * agree with one.
+     */
+    private int savingSlot = -1;
 
     /** Whether the controls are over the panel's title row, which only a window too short for both is. */
     private boolean stripOverTitle;
@@ -251,6 +262,7 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
         // A name typed and then scrolled past belongs to the page it was typed on: the box is about
         // to be filled with the next page's name, so what is in it now has to be kept first.
         this.rename();
+        this.savingSlot = -1;
         // The cursor's stack belongs to the page being left, so it goes back into the container before
         // the page is written: after the write it would be in neither the file nor the page.
         ItemStack carried = this.menu.getCarried();
@@ -326,11 +338,15 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
      * <p>In creative everything is allowed: the page and the inventory may trade items freely, and
      * {@link ChestSync} tells the server what the inventory now holds.
      *
-     * <p>Outside it, only a click on a page slot is allowed, and only a plain one. That is exactly
-     * "rearrange the library": the cursor can only ever hold something the page gave it, because every
-     * click that would have filled it from the player's inventory is refused, so putting it into
-     * another page slot cannot smuggle anything in or out. Shift-click, the number keys, double-click
-     * gather, the drop key and dragging all cross between the two halves, so all of them are refused.
+     * <p>Outside it, a plain click on a page slot shuffles the page, which is entirely local. A plain
+     * click on an inventory stack chooses it, and a plain click on an empty page slot copies it into
+     * the page. Shift-click on an inventory stack does the same in one step. Those are the only
+     * crossings: the cursor still only ever takes from a page, nothing can be taken out of one, and
+     * the number keys, double-click gather, the drop key and dragging are refused, so a page can never
+     * be emptied into an inventory the server did not agree to.
+     *
+     * <p>Saving copies rather than moves, because a client cannot make a survival server agree that an
+     * item left its inventory; the page is only the place the copy goes.
      */
     @Override
     protected void slotClicked(Slot slot, int slotId, int mouseButton, ClickType type) {
@@ -340,10 +356,81 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
         if (index >= 0 && index < ChestMenu.PAGE_SLOTS && this.pages.page(this.page).locked(index)) {
             return;
         }
+
+        if (this.minecraft.player != null && this.minecraft.player.isCreative()) {
+            if (!this.allowed(index, type)) return;
+            this.menu.clicked(index, mouseButton, type, this.minecraft.player);
+            this.sync.push(this.minecraft.player);
+            this.capture();
+            return;
+        }
+
+        // A click outside the slots is not a place to save something, and a page stack must not be
+        // dropped just because the cursor was over the background.
+        if (slot == null) {
+            this.savingSlot = -1;
+            return;
+        }
+
+        if (index >= ChestMenu.PAGE_SLOTS) {
+            if (type == ClickType.QUICK_MOVE) {
+                this.saveCopy(slot.getItem());
+                this.savingSlot = -1;
+                return;
+            }
+            if (type == ClickType.PICKUP && mouseButton == 0 && this.menu.getCarried().isEmpty()) {
+                this.savingSlot = slot.hasItem() ? index : -1;
+                if (this.savingSlot >= 0 && this.minecraft.player != null) {
+                    this.minecraft.player.displayClientMessage(
+                            Component.translatable("backutils.client_chest.save_hint"), true);
+                }
+            }
+            return;
+        }
+
+        if (this.savingSlot >= 0) {
+            if (type == ClickType.PICKUP && mouseButton == 0
+                    && this.menu.getCarried().isEmpty()
+                    && this.container.getItem(index).isEmpty()) {
+                Slot source = this.menu.slots.get(this.savingSlot);
+                if (source != null && source.hasItem() && this.saveCopy(source.getItem())) {
+                    this.savingSlot = -1;
+                }
+            }
+            return;
+        }
+
         if (!this.allowed(index, type)) return;
         this.menu.clicked(index, mouseButton, type, this.minecraft.player);
         this.sync.push(this.minecraft.player);
         this.capture();
+    }
+
+    /**
+     * Writes a copy of one stack into the first empty page slot and saves the page.
+     *
+     * <p>An occupied slot is never replaced: the item already there may be the only copy of a tag this
+     * game cannot read, which is why the library treats it as locked. Empty only also matches the
+     * reference implementation's survival rule, where existing items are held and empty slots accept.
+     *
+     * @return true when the copy was written
+     */
+    private boolean saveCopy(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || this.minecraft.player == null
+                || !this.pages.page(this.page).usable()) {
+            return false;
+        }
+        for (int slot = 0; slot < ChestMenu.PAGE_SLOTS; slot++) {
+            if (!this.container.getItem(slot).isEmpty() || this.pages.page(this.page).locked(slot)) {
+                continue;
+            }
+            this.container.setItem(slot, stack.copy());
+            this.capture();
+            return true;
+        }
+        this.minecraft.player.displayClientMessage(
+                Component.translatable("backutils.client_chest.full"), true);
+        return false;
     }
 
     private boolean allowed(int index, ClickType type) {
@@ -383,11 +470,15 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
         // draw in it, and the tint is the only thing that says why it cannot be used.
         ChestPage page = this.pages.page(this.page);
         for (int slot : page.lockedSlots()) this.tint(graphics, this.menu.slots.get(slot));
-        if (this.minecraft.player != null && !this.minecraft.player.isCreative()) {
-            // The other rule made visible: an item moved into these slots would be a picture of an
-            // item the server never heard of.
-            for (Slot slot : this.menu.slots) {
-                if (slot.index >= ChestMenu.PAGE_SLOTS) this.tint(graphics, slot);
+        // The stack chosen for saving, outlined rather than carried: copying it must not make the
+        // inventory look as if the item had left it.
+        if (this.savingSlot >= 0 && this.savingSlot < this.menu.slots.size()) {
+            Slot chosen = this.menu.slots.get(this.savingSlot);
+            if (chosen.hasItem()) {
+                graphics.fill(this.leftPos + chosen.x, this.topPos + chosen.y,
+                        this.leftPos + chosen.x + 16, this.topPos + chosen.y + 16, 0x8040FF40);
+            } else {
+                this.savingSlot = -1;
             }
         }
         // The base class leaves the hovered item's tooltip to the screen, as every container screen
@@ -615,6 +706,7 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
     public void removed() {
         // Typing a name and pressing Escape is a name too, and this is the last moment it can be kept.
         this.rename();
+        this.savingSlot = -1;
         // The base class is what puts a stack left on the cursor back into the menu`s container, so it
         // has to run before the container is written into the page: captured first, that stack would
         // never reach the file and would go away with the screen.

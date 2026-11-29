@@ -21,9 +21,9 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
  * <p>A chest rather than a word. A chest is recognised at a glance, and a button this size is too
  * small for a label — which is what the label was doing before, drawn across the button beside it.
  *
- * <p>Only on the creative screen, because the transfer between a page and the player's inventory is a
- * creative-mode act: the game drops creative slot packs from anybody else. Outside creative the
- * command still opens the library, read-only, which is what the tinted slots inside it are explaining.
+ * <p>Only on the creative screen: that is where a page and the player's inventory can trade items both
+ * ways. Outside creative the command still opens the library, save-only, so an inventory stack can be
+ * copied into a page but nothing can be taken out.
  */
 public final class ChestCreativeButton {
 

@@ -88,9 +88,10 @@ public final class ChestMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        // Outside creative the player's half of this screen is not its to change: a shift-click that
-        // emptied a page into an inventory the server knows nothing about would be a picture of items
-        // nobody has. The screen refuses the same thing one click earlier; this is the other door.
+        // Outside creative this menu never moves the player's half: the screen handles the one allowed
+        // crossing, a save copy into an empty page slot, without touching the inventory. A shift-click
+        // that emptied a page into an inventory the server knows nothing about would be a picture of
+        // items nobody has. The screen refuses the same thing one click earlier; this is the other door.
         if (!player.isCreative()) return ItemStack.EMPTY;
         Slot slot = this.slots.get(index);
         if (!slot.hasItem()) return ItemStack.EMPTY;
