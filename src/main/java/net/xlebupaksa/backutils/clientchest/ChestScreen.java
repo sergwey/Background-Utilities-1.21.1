@@ -393,7 +393,7 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
                     && this.menu.getCarried().isEmpty()
                     && this.container.getItem(index).isEmpty()) {
                 Slot source = this.menu.slots.get(this.savingSlot);
-                if (source != null && source.hasItem() && this.saveCopy(source.getItem())) {
+                if (source != null && source.hasItem() && this.saveCopy(source.getItem(), index)) {
                     this.savingSlot = -1;
                 }
             }
@@ -409,16 +409,36 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
     /**
      * Writes a copy of one stack into the first empty page slot and saves the page.
      *
+     * @return true when the copy was written
+     */
+    private boolean saveCopy(ItemStack stack) {
+        return this.saveCopy(stack, -1);
+    }
+
+    /**
+     * Writes a copy of one stack into a page slot and saves the page.
+     *
      * <p>An occupied slot is never replaced: the item already there may be the only copy of a tag this
      * game cannot read, which is why the library treats it as locked. Empty only also matches the
      * reference implementation's survival rule, where existing items are held and empty slots accept.
      *
+     * @param target the page slot to write, or -1 for the first empty one
      * @return true when the copy was written
      */
-    private boolean saveCopy(ItemStack stack) {
+    private boolean saveCopy(ItemStack stack, int target) {
         if (stack == null || stack.isEmpty() || this.minecraft.player == null
                 || !this.pages.page(this.page).usable()) {
             return false;
+        }
+        if (target >= 0) {
+            if (target >= ChestMenu.PAGE_SLOTS
+                    || !this.container.getItem(target).isEmpty()
+                    || this.pages.page(this.page).locked(target)) {
+                return false;
+            }
+            this.container.setItem(target, stack.copy());
+            this.capture();
+            return true;
         }
         for (int slot = 0; slot < ChestMenu.PAGE_SLOTS; slot++) {
             if (!this.container.getItem(slot).isEmpty() || this.pages.page(this.page).locked(slot)) {
