@@ -80,7 +80,8 @@ log, and a pair of tools for placing and removing visual effects.
   the main screen's draft, and the Apply at the top of the advanced screen is the same write as the
   main screen's Apply, so either one writes the edit and the main one is not required first.
 - **Zone music.** `/playradius` and `/playbox` play a sound to the players inside a region, and
-  `/stopzone` ends one.
+  `/stopzone` ends one. A `/playradius` zone made while standing on a Sable sub-level follows that
+  sub-level instead of staying at a world position; `/playbox` remains a world box.
 - **Menu music.** Opening the corner menu plays a track named in the server's config for the player
   who opened it, and fades it out when the menu closes. Set `menuMusic` empty for silence, and
   `menuMusicChannel` to whichever of the game's sound channels it should answer to — the player's own

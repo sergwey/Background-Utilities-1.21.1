@@ -26,7 +26,8 @@ public class MusicZoneData extends DataManager {
             rs.getString("source") == null ? "music" : rs.getString("source"),
             rs.getFloat("volume"),
             rs.getFloat("pitch"),
-            rs.getLong("expires_at"));
+            rs.getLong("expires_at"),
+            rs.getString("sub_level"));
 
     public MusicZoneData(Path worldPath) {
         super(worldPath, "music_zone.db");
@@ -50,6 +51,7 @@ public class MusicZoneData extends DataManager {
                     "volume REAL NOT NULL DEFAULT 1, " +
                     "pitch REAL NOT NULL DEFAULT 1, " +
                     "expires_at INTEGER NOT NULL DEFAULT 0, " +
+                    "sub_level TEXT NOT NULL DEFAULT '', " +
                     "created_at DATETIME DEFAULT (datetime('now', 'localtime'))" +
                     ");");
             // The one column the timed sweep asks about, twice a second on every world. Without the
@@ -62,6 +64,22 @@ public class MusicZoneData extends DataManager {
             throw new RuntimeException("Could not open the music zone database", e);
         }
         addSourceColumn();
+        addSubLevelColumn();
+    }
+
+    /**
+     * Adds the sub-level identity to a database created before sub-level zones existed. Existing
+     * zones read as world zones, which is what they were.
+     */
+    private void addSubLevelColumn() {
+        try (
+                Connection connection = openConnection();
+                Statement stmt = connection.createStatement()
+        ) {
+            stmt.execute("ALTER TABLE music_zone ADD COLUMN sub_level TEXT NOT NULL DEFAULT ''");
+        } catch (SQLException e) {
+            // Already present, which is the normal case after the first run.
+        }
     }
 
     /**
@@ -85,25 +103,32 @@ public class MusicZoneData extends DataManager {
         return query("SELECT * FROM music_zone ORDER BY zone_id", MAPPER);
     }
 
-    /**
-     * Stores a new zone and returns it with its assigned id.
-     *
-     * @param expiresAtMillis when the zone ends, or {@link MusicZone#PERMANENT}
-     */
+    /** Stores a new zone fixed in the world. */
     public MusicZone add(String dimension, boolean radius,
                          double x1, double y1, double z1,
                          double x2, double y2, double z2,
                          double radiusValue, String sound, String source, float volume, float pitch,
                          long expiresAtMillis) {
+        return add(dimension, radius, x1, y1, z1, x2, y2, z2, radiusValue, sound, source,
+                volume, pitch, expiresAtMillis, "");
+    }
+
+    /** Stores a new zone; an empty sub-level is a zone fixed in the world. */
+    public MusicZone add(String dimension, boolean radius,
+                         double x1, double y1, double z1,
+                         double x2, double y2, double z2,
+                         double radiusValue, String sound, String source, float volume, float pitch,
+                         long expiresAtMillis, String subLevel) {
+        String subLevelId = subLevel == null ? "" : subLevel.trim();
         long id = insertAndGetId(
                 "INSERT INTO music_zone (dimension, is_radius, x1, y1, z1, x2, y2, z2, radius, " +
-                        "sound, source, volume, pitch, expires_at) " +
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        "sound, source, volume, pitch, expires_at, sub_level) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 dimension, radius ? 1 : 0, x1, y1, z1, x2, y2, z2, radiusValue,
-                sound, source, volume, pitch, expiresAtMillis);
+                sound, source, volume, pitch, expiresAtMillis, subLevelId);
 
         return new MusicZone(id, dimension, radius, x1, y1, z1, x2, y2, z2, radiusValue,
-                sound, source, volume, pitch, expiresAtMillis);
+                sound, source, volume, pitch, expiresAtMillis, subLevelId);
     }
 
     public void delete(long zoneId) {

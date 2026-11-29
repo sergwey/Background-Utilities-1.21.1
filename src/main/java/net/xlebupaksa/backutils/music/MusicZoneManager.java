@@ -1,8 +1,11 @@
 package net.xlebupaksa.backutils.music;
 
+import dev.ryanhcode.sable.companion.SubLevelAccess;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 import net.xlebupaksa.backutils.BackUtils;
+import net.xlebupaksa.backutils.compat.SableSubLevels;
 import net.xlebupaksa.backutils.data.MusicZone;
 import net.xlebupaksa.backutils.data.MusicZoneData;
 import net.xlebupaksa.backutils.network.ZoneMusicNetwork;
@@ -42,16 +45,17 @@ public final class MusicZoneManager {
         }
 
         List<MusicZone> live = zones.all();
+        // One pose lookup and one centre transform per sub-level zone per sweep, not one per player:
+        // every player in that dimension needs the same current centre.
+        Map<String, SubLevelAccess> subLevels = new HashMap<>();
+        Map<Long, Vec3> centres = new HashMap<>();
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Set<Long> was = INSIDE.computeIfAbsent(player.getUUID(), key -> new HashSet<>());
             Set<Long> isNow = new HashSet<>();
 
-            String dimension = player.level().dimension().location().toString();
             for (MusicZone zone : live) {
-                if (zone.contains(dimension, player.getX(), player.getY(), player.getZ())) {
-                    isNow.add(zone.id());
-                }
+                if (contains(player, zone, subLevels, centres)) isNow.add(zone.id());
             }
 
             for (MusicZone zone : live) {
@@ -74,15 +78,26 @@ public final class MusicZoneManager {
     // Creating
     // ------------------------------------------------------------------
 
-    /** Adds a spherical zone centred on the given position. */
+    /** Adds a spherical zone centred on the given position, following a sub-level when there is one. */
     public static MusicZone addRadius(ServerPlayer source, double radius, String sound,
                                       String channel, float volume, float pitch,
                                       long expiresAtMillis) {
         MusicZoneData zones = zones();
         if (zones == null) return null;
 
-        return zones.add(
-                source.level().dimension().location().toString(), true,
+        String dimension = source.level().dimension().location().toString();
+        SubLevelAccess subLevel = SableSubLevels.tracking(source);
+        if (subLevel != null && subLevel.getUniqueId() != null) {
+            Vec3 local = SableSubLevels.localPoint(subLevel,
+                    new Vec3(source.getX(), source.getY(), source.getZ()));
+            if (local != null) {
+                return zones.add(dimension, true, local.x, local.y, local.z, 0, 0, 0,
+                        radius, sound, channel, volume, pitch, expiresAtMillis,
+                        subLevel.getUniqueId().toString());
+            }
+        }
+
+        return zones.add(dimension, true,
                 source.getX(), source.getY(), source.getZ(),
                 0, 0, 0,
                 radius, sound, channel, volume, pitch, expiresAtMillis);
@@ -136,14 +151,11 @@ public final class MusicZoneManager {
         MusicZoneData zones = zones();
         if (zones == null) return List.of();
 
-        String dimension = player.level().dimension().location().toString();
-        double x = player.getX();
-        double y = player.getY();
-        double z = player.getZ();
-
+        Map<String, SubLevelAccess> subLevels = new HashMap<>();
+        Map<Long, Vec3> centres = new HashMap<>();
         List<MusicZone> removed = new ArrayList<>();
         for (MusicZone zone : zones.all()) {
-            if (zone.contains(dimension, x, y, z)) {
+            if (contains(player, zone, subLevels, centres)) {
                 zones.delete(zone.id());
                 if (player.getServer() != null) stopForEveryone(player.getServer(), zone.id());
                 forgetEverywhere(zone.id());
@@ -151,6 +163,36 @@ public final class MusicZoneManager {
             }
         }
         return removed;
+    }
+
+    /** {@return true when the player is inside this zone at this moment} */
+    private static boolean contains(ServerPlayer player, MusicZone zone,
+                                    Map<String, SubLevelAccess> subLevels,
+                                    Map<Long, Vec3> centres) {
+        String dimension = player.level().dimension().location().toString();
+        if (!dimension.equals(zone.dimension())) return false;
+
+        if (!zone.onSubLevel()) {
+            return zone.contains(dimension, player.getX(), player.getY(), player.getZ());
+        }
+
+        SubLevelAccess subLevel = subLevels.computeIfAbsent(zone.subLevel(),
+                id -> SableSubLevels.named(player.level(), id, zone.x1(), zone.y1(), zone.z1()));
+        if (subLevel == null) return false;
+
+        // The stored point is in the hull's space, so it is moved to the world each sweep. Radius
+        // stays in world blocks: a twenty-block zone is twenty blocks around the hull, whatever its
+        // scale or heading.
+        Vec3 centre = centres.get(zone.id());
+        if (centre == null) {
+            centre = SableSubLevels.worldPoint(subLevel, 0.0F,
+                    zone.x1(), zone.y1(), zone.z1());
+            centres.put(zone.id(), centre);
+        }
+        double dx = player.getX() - centre.x;
+        double dy = player.getY() - centre.y;
+        double dz = player.getZ() - centre.z;
+        return dx * dx + dy * dy + dz * dz <= zone.radiusValue() * zone.radiusValue();
     }
 
     /** {@return every zone, for the list command} */

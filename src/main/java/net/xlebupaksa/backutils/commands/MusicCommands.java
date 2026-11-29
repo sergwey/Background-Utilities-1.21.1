@@ -6,6 +6,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import dev.ryanhcode.sable.companion.SubLevelAccess;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -19,6 +20,7 @@ import net.minecraft.sounds.SoundSource;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.xlebupaksa.backutils.commands.arguments.TolerantDoubleArgument;
+import net.xlebupaksa.backutils.compat.SableSubLevels;
 import net.xlebupaksa.backutils.data.MusicZone;
 import net.xlebupaksa.backutils.music.MusicZoneManager;
 import net.xlebupaksa.backutils.profile.ProfileLoader;
@@ -173,6 +175,10 @@ public class MusicCommands {
                     player, radius, sound, channel, volume, pitch, expiresAt);
             if (zone == null) return failed(ctx, "The music zone database is not available.");
 
+            if (zone.onSubLevel()) {
+                warnSubLevel(player, zone);
+            }
+
             ctx.getSource().sendSuccess(() -> Component.literal(
                     "Playing " + sound + " [" + channel + "] in a " + trim(radius)
                             + " block radius around you" + duration(expiresAt) + "."), true);
@@ -180,6 +186,23 @@ public class MusicCommands {
         } catch (Exception e) {
             return failed(ctx, e.getMessage());
         }
+    }
+
+    /**
+     * Tells the administrator who created a zone that it is carried by a sub-level.
+     *
+     * <p>Only the source sees this: the ordinary success line is still broadcast as before, while
+     * this is a warning about where the zone was attached and belongs with the command that did it.
+     */
+    private static void warnSubLevel(ServerPlayer player, MusicZone zone) {
+        SubLevelAccess subLevel = SableSubLevels.named(player.level(), zone.subLevel(),
+                zone.x1(), zone.y1(), zone.z1());
+        String name = subLevel == null ? "" : subLevel.getName();
+        String label = name == null || name.isBlank()
+                ? zone.subLevel()
+                : "\"" + name + "\" (" + zone.subLevel() + ")";
+        player.sendSystemMessage(Component.literal(
+                "Music zone attached to sub-level " + label + "."));
     }
 
     private int box(CommandContext<CommandSourceStack> ctx, String channel, long expiresAt) {

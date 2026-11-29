@@ -20,11 +20,32 @@ public record MusicZone(
         String source,
         float volume,
         float pitch,
-        long expiresAtMillis
+        long expiresAtMillis,
+        String subLevel
 ) {
 
     /** Sentinel for "this zone never expires on its own". */
     public static final long PERMANENT = 0L;
+
+    public MusicZone {
+        subLevel = subLevel == null ? "" : subLevel.trim();
+    }
+
+    /** A world zone, written before sub-level zones existed. */
+    public MusicZone(long id, String dimension, boolean radius,
+                     double x1, double y1, double z1,
+                     double x2, double y2, double z2,
+                     double radiusValue,
+                     String sound, String source, float volume, float pitch,
+                     long expiresAtMillis) {
+        this(id, dimension, radius, x1, y1, z1, x2, y2, z2, radiusValue, sound, source,
+                volume, pitch, expiresAtMillis, "");
+    }
+
+    /** {@return true when this zone is carried by a sub-level rather than fixed in the world} */
+    public boolean onSubLevel() {
+        return !subLevel.isBlank();
+    }
 
     public boolean permanent() {
         return expiresAtMillis <= 0L;
@@ -37,11 +58,11 @@ public record MusicZone(
     /**
      * {@return true when the given position is inside this zone}
      *
-     * <p>Dimension is checked first because the same x/y/z in the Nether and the Overworld are
-     * nowhere near each other.
+     * <p>Only world zones can answer this from the record alone. A sub-level zone has to resolve the
+     * moving hull's pose first, which {@link net.xlebupaksa.backutils.music.MusicZoneManager} does.
      */
     public boolean contains(String dimensionKey, double x, double y, double z) {
-        if (dimensionKey == null || !dimensionKey.equals(dimension)) return false;
+        if (onSubLevel() || dimensionKey == null || !dimensionKey.equals(dimension)) return false;
 
         if (radius) {
             double dx = x - x1;
@@ -62,7 +83,8 @@ public record MusicZone(
                 ? "radius " + trim(radiusValue) + " at " + trim(x1) + " " + trim(y1) + " " + trim(z1)
                 : "box " + trim(x1) + " " + trim(y1) + " " + trim(z1)
                         + " to " + trim(x2) + " " + trim(y2) + " " + trim(z2);
-        return "#" + id + " " + dimension + " " + where + " -> " + sound + " [" + source + "]";
+        String place = onSubLevel() ? " sub-level " + subLevel : "";
+        return "#" + id + " " + dimension + place + " " + where + " -> " + sound + " [" + source + "]";
     }
 
     private static String trim(double value) {

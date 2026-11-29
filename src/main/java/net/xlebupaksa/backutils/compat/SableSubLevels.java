@@ -4,6 +4,7 @@ import dev.ryanhcode.sable.companion.ClientSubLevelAccess;
 import dev.ryanhcode.sable.companion.SableCompanion;
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -73,6 +74,42 @@ public final class SableSubLevels {
         if (found == null) return null;
         UUID id = found.getUniqueId();
         return id != null && id.toString().equals(subLevel.trim()) ? found : null;
+    }
+
+    /**
+     * {@return the sub-level a player is standing on or riding, or null when they are in the world}
+     *
+     * <p>Tracking is the companion's own word for an entity that moves with a sub-level: a player
+     * standing on a deck is tracked just as a passenger is. Vehicle lookup is included because a
+     * player on a seat may be tracked by the seat rather than by the hull, and the two answer the
+     * same question for a music zone.
+     *
+     * <p>A companion that is not installed answers nothing, which is the ordinary "this player is in
+     * the world" answer rather than an error.
+     */
+    public static SubLevelAccess tracking(Entity entity) {
+        if (entity == null) return null;
+        try {
+            return SableCompanion.INSTANCE.getTrackingOrVehicleSubLevel(entity);
+        } catch (Throwable notThere) {
+            return null;
+        }
+    }
+
+    /**
+     * {@return a world point in a sub-level's own space}, or null when it cannot be transformed.
+     *
+     * <p>The command reads a player's world position and stores it locally so the zone follows the
+     * hull. A companion that cannot answer must not make the caller store world coordinates as if
+     * they were local; null is the signal to fall back to a world zone.
+     */
+    public static Vec3 localPoint(SubLevelAccess subLevel, Vec3 world) {
+        if (subLevel == null || world == null) return null;
+        try {
+            return subLevel.logicalPose().transformPositionInverse(world);
+        } catch (Throwable notThere) {
+            return null;
+        }
     }
 
     /**
