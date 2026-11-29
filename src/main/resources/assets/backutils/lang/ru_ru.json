@@ -225,7 +225,6 @@
   "backutils.client_chest.name": "Название страницы",
   "backutils.client_chest.name_hint": "Название",
   "backutils.client_chest.no_such_page": "Страницы с названием «%s» нет.",
-  "backutils.client_chest.read_only": " — только сохранение",
   "backutils.client_chest.save_hint": "Нажмите на пустой слот страницы, чтобы сохранить копию этого стака.",
   "backutils.client_chest.title": "%s (%s)",
   "backutils.client_chest.unnamed": "Страница",

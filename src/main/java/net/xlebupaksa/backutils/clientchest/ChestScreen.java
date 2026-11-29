@@ -194,11 +194,7 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
         Component titled = name.isEmpty()
                 ? Component.translatable("backutils.client_chest.unnamed")
                 : Component.literal(name);
-        boolean creative = Minecraft.getInstance().player != null
-                && Minecraft.getInstance().player.isCreative();
-        Component title = Component.translatable("backutils.client_chest.title", titled, page + 1);
-        return creative ? title
-                : title.copy().append(Component.translatable("backutils.client_chest.read_only"));
+        return Component.translatable("backutils.client_chest.title", titled, page + 1);
     }
 
     @Override

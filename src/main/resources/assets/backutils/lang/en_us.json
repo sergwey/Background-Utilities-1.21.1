@@ -225,7 +225,6 @@
   "backutils.client_chest.name": "Page name",
   "backutils.client_chest.name_hint": "Name",
   "backutils.client_chest.no_such_page": "No page is called \"%s\".",
-  "backutils.client_chest.read_only": " — save only",
   "backutils.client_chest.save_hint": "Click an empty page slot to save a copy of this stack.",
   "backutils.client_chest.title": "%s (%s)",
   "backutils.client_chest.unnamed": "Page",
