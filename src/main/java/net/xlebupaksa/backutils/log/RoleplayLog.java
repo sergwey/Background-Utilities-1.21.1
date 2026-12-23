@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.xlebupaksa.backutils.BackUtils;
 import net.xlebupaksa.backutils.BackUtilsConfig;
 import net.xlebupaksa.backutils.data.LogData;
-import net.xlebupaksa.backutils.network.AdminAlerts;
+import net.xlebupaksa.backutils.network.AdminAlertSender;
 import net.xlebupaksa.backutils.network.RoleplayLogBroadcaster;
 
 import java.util.ArrayList;
@@ -52,7 +52,7 @@ public final class RoleplayLog {
 
         // Operators hear about every action, including ones they were nowhere near, but as a nudge rather than the line
         // itself: otherwise every action in the world would be typed across their screen.
-        AdminAlerts.notifyOperators(server, id, actor);
+        AdminAlertSender.notifyOperators(server, id, actor);
     }
 
     /**

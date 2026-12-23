@@ -35,10 +35,7 @@ public class MusicZoneData extends DataManager {
 
     @Override
     public void initDb() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("CREATE TABLE IF NOT EXISTS music_zone (" +
                     "zone_id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                     "dimension TEXT NOT NULL, " +
@@ -72,10 +69,7 @@ public class MusicZoneData extends DataManager {
      * zones read as world zones, which is what they were.
      */
     private void addSubLevelColumn() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("ALTER TABLE music_zone ADD COLUMN sub_level TEXT NOT NULL DEFAULT ''");
         } catch (SQLException e) {
             // Already present, which is the normal case after the first run.
@@ -88,10 +82,7 @@ public class MusicZoneData extends DataManager {
      * The ALTER fails harmlessly once the column is there.
      */
     private void addSourceColumn() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("ALTER TABLE music_zone ADD COLUMN source TEXT NOT NULL DEFAULT 'music'");
         } catch (SQLException e) {
             // Already present, which is the normal case after the first run.

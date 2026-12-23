@@ -75,10 +75,7 @@ public class EffectData extends DataManager {
 
     @Override
     public void initDb() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("CREATE TABLE IF NOT EXISTS placed_effect (" +
                     "effect_id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                     "mode TEXT NOT NULL, " +
@@ -128,10 +125,7 @@ public class EffectData extends DataManager {
      * statements in the block with the table.
      */
     private void createReplayIndexes() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("CREATE INDEX IF NOT EXISTS placed_effect_target "
                     + "ON placed_effect (target_uuid, dimension);");
             stmt.execute("CREATE INDEX IF NOT EXISTS placed_effect_anchor "

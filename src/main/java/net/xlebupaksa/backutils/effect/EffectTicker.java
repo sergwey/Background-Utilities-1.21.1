@@ -1,5 +1,6 @@
 package net.xlebupaksa.backutils.effect;
 
+import net.xlebupaksa.backutils.data.DbGuard;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
@@ -45,7 +46,8 @@ public class EffectTicker {
     public void onServerTick(ServerTickEvent.Post event) {
         if (++ticks < SWEEP_INTERVAL_TICKS) return;
         ticks = 0;
-        sweep(event.getServer());
+        // Through the guard: a database that will not read is a line in the log, not a dead server.
+        DbGuard.tick("the effect sweep", () -> sweep(event.getServer()));
     }
 
     /** Removes everything whose time is up, which is what a restart also has to do at its start. */

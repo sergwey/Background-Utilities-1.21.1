@@ -23,6 +23,8 @@ import net.xlebupaksa.backutils.item.ItemEdit;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.xlebupaksa.backutils.item.AdvancedItemProperties;
+import net.xlebupaksa.backutils.item.ItemBehaviour;
 
 /**
  * Where an item edit becomes an item.
@@ -77,6 +79,8 @@ public final class ItemEditorNetwork {
     private static void onEdit(ItemEditPayload payload, IPayloadContext context) {
         if (!(context.player() instanceof ServerPlayer player)) return;
         if (!player.hasPermissions(REQUIRED_LEVEL)) {
+            BackUtils.LOGGER.info("[itemeditor] refused for {}: permission below {}",
+                    player.getName().getString(), REQUIRED_LEVEL);
             refuse(player);
             return;
         }
@@ -95,6 +99,11 @@ public final class ItemEditorNetwork {
             return;
         }
 
+        // Console only, and deliberately not the action log: that log belongs to the players at
+        // the table, while this is a moderation act on somebody's item and the server's own record
+        // of it is the console.
+        BackUtils.LOGGER.info("[itemeditor] {} edited {}: {}", player.getName().getString(),
+                itemId(slot.getItem()), summary(payload));
         apply(slot.getItem(), payload);
         slot.setChanged();
         // A hotbar item can be in both the menu the client has open and its inventory menu. Marking
@@ -171,6 +180,48 @@ public final class ItemEditorNetwork {
                     one.slot() == null ? EquipmentSlotGroup.ANY : one.slot()));
         }
         return new ItemAttributeModifiers(entries, true);
+    }
+
+    /** {@return the item's registry id, for the console record} */
+    private static String itemId(ItemStack stack) {
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+    }
+
+    /**
+     * {@return a one-line account of what an edit asked for}
+     *
+     * <p>Counts and group names, not the texts themselves: the console record says who changed what
+     * kind of thing about somebody's item, and a lore line is the item's own content rather than the
+     * record of the act.
+     */
+    private static String summary(ItemEditPayload payload) {
+        List<String> parts = new ArrayList<>();
+        parts.add(payload.name() == null || payload.name().isBlank() ? "name cleared" : "name");
+        if (payload.withLore()) parts.add(payload.lore().size() + " lore line(s)");
+        if (payload.withAttributes()) parts.add(payload.attributes().size() + " attribute(s)");
+
+        AdvancedItemProperties advanced = payload.advanced();
+        List<String> groups = new ArrayList<>();
+        if (advanced.consumable) groups.add("consumable");
+        if (advanced.durability) groups.add("durability");
+        if (advanced.dyed) groups.add("dyed");
+        if (advanced.enchantments) groups.add("enchantments");
+        if (advanced.misc) groups.add("misc");
+        int commands = behaviourCommands(advanced);
+        if (commands > 0) groups.add("behaviour (" + commands + " command(s))");
+        if (!groups.isEmpty()) parts.add("advanced: " + String.join(", ", groups));
+        return String.join("; ", parts);
+    }
+
+    /** {@return how many behaviour commands an advanced draft would run} */
+    private static int behaviourCommands(AdvancedItemProperties advanced) {
+        ItemBehaviour behaviour = advanced.behaviour;
+        if (behaviour == null) return 0;
+        int total = 0;
+        for (ItemBehaviour.Trigger trigger : new ItemBehaviour.Trigger[]{behaviour.attack, behaviour.use, behaviour.eaten}) {
+            if (trigger.enabled) total += trigger.commands.size() + trigger.targetCommands.size();
+        }
+        return total;
     }
 
     private static void refuse(ServerPlayer player) {

@@ -33,7 +33,14 @@ public class BackUtilsData {
         this.effectData = new EffectData(worldPath);
         this.noteData = new NoteData(worldPath);
 
-        initAll();
+        try {
+            initAll();
+        } catch (RuntimeException e) {
+            // A database that will not open leaves nothing to keep: close what did open, so a
+            // failed start does not hold the files of the half that came before it.
+            close();
+            throw e;
+        }
     }
 
     public void initAll() {
@@ -45,6 +52,22 @@ public class BackUtilsData {
         musicZoneData.initDb();
         effectData.initDb();
         noteData.initDb();
+    }
+
+    /**
+     * Closes every manager's connection. Called when the server stops: the connections are kept
+     * between statements now, so leaving them open would leave eight files held by a server that no
+     * longer exists. Each manager opens a new one if it is used again.
+     */
+    public void close() {
+        nameData.close();
+        chatData.close();
+        logData.close();
+        activeData.close();
+        silenceData.close();
+        musicZoneData.close();
+        effectData.close();
+        noteData.close();
     }
 
     public NameData names() { return nameData; }

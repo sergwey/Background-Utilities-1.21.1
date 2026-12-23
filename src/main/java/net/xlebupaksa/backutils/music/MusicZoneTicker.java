@@ -1,5 +1,6 @@
 package net.xlebupaksa.backutils.music;
 
+import net.xlebupaksa.backutils.data.DbGuard;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -22,7 +23,7 @@ public class MusicZoneTicker {
         MinecraftServer server = event.getServer();
         if (++ticks < SWEEP_INTERVAL_TICKS) return;
         ticks = 0;
-        MusicZoneManager.sweep(server);
+        DbGuard.tick("the music zone sweep", () -> MusicZoneManager.sweep(server));
     }
 
     /**

@@ -6,7 +6,7 @@ package net.xlebupaksa.backutils.data;
  * does not depend on any Minecraft classes: {@link ActionLogEntry} needs the placeholder, not the
  * component building.
  */
-public final class ProfileText {
+public final class ProfilePlaceholders {
 
     /** Replaced with the acting player's name. */
     public static final String PLAYER_PLACEHOLDER = "{player}";
@@ -29,7 +29,7 @@ public final class ProfileText {
     private static final String UNDERLINE_OPEN = "<u>";
     private static final String UNDERLINE_CLOSE = "</u>";
 
-    private ProfileText() {}
+    private ProfilePlaceholders() {}
 
     /**
      * {@return the text, underlined when this viewer is the one who acted}

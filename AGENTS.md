@@ -12,6 +12,7 @@ from the code and are expensive to learn by breaking them.
 
 ```
 ./gradlew build        # the whole build
+./gradlew test         # the JUnit tests in src/test, on the game's own classpath; build runs them too
 ./gradlew runClient    # a dev client, game directory run/, with Sable installed so the effect tool's
                        # sub-level support can be exercised
 ./gradlew runServer    # a dedicated server in run-server/, meant to run beside a client, with the same
@@ -126,12 +127,28 @@ licence notice belongs with its own files, not here.
 
 ## Checks that exist here
 
-The maintainer keeps a throwaway harness under `build/tmp/` — a compile check, a lint pass, a
-metadata check and a set of `main()` suites: the chat markup and the literals it is drawn as, the
-profile storage and the edits made to it, the command readings for rolls and silences, items in chat,
-the settings table and the client config, the effect tool's placement and its data, the item editor,
-the tool sounds, the client chest's page files and page names, and the HUD banner's text and
-placement. It is not committed,
-because it is regenerated as the work needs it, so a fresh clone will not have it. If `build/tmp/` is
-present, run what is there before claiming a change is done; if it is not, build, run the game, and
-say what was run.
+**`src/test` holds the JUnit tests**, and `./gradlew test` (which `build` runs as well) is the
+command that runs them. They run on the game's own classpath — ModDevGradle's `unitTest` puts
+Minecraft there — because some of what they check is written in Minecraft's own classes: the
+client chest's page files are NBT. What is covered today:
+
+- `ProfileMarkupTest` — the allow-list over a player's chat format: what is accepted, what is
+  refused, the nesting and tag caps, the shape rules an operator's format is held to, profile
+  names, and the format the simple controls build.
+- `ActionTextTest` — what a typed line counts as: `*action*`, `^silent action^`, or ordinary chat.
+- `MarkupWrapTest` — wrapping to a width, the written `\n`, reopened tags, and truncation.
+- `ProfilePlaceholdersTest` — the `{player}` placeholders and the underline a viewer's name carries.
+- `PageFilesTest` and `PageNamesTest` — the client chest's page files and page names: round trip,
+  quarantine of a page that cannot be read, moving an old library in, and the names file.
+
+A test asserts the rule the code documents rather than the code's present shape: when one fails,
+read the rule it names before deciding which side is wrong.
+
+The maintainer also keeps a throwaway harness under `build/tmp/` — a compile check, a lint pass, a
+metadata check and a set of `main()` suites for the things JUnit is not wired to reach: the profile
+storage and the edits made to it, the command readings for rolls and silences, items in chat, the
+settings table and the client config, the effect tool's placement and its data, the item editor, the
+tool sounds, and the HUD banner's text and placement. It is not committed, because it is regenerated
+as the work needs it, so a fresh clone will not have it. If `build/tmp/` is present, run what is
+there before claiming a change is done; if it is not, run the tests, build, run the game, and say
+what was run.

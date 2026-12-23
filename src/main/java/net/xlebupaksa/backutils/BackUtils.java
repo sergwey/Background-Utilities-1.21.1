@@ -74,6 +74,8 @@ public class BackUtils {
         NeoForge.EVENT_BUS.addListener(ItemBehaviourEvents::onUseStop);
         NeoForge.EVENT_BUS.addListener(ItemBehaviourEvents::onPlace);
         NeoForge.EVENT_BUS.addListener(ItemBehaviourEvents::onEaten);
+        // The per-player latches of the behaviour triggers, forgotten at a disconnect.
+        NeoForge.EVENT_BUS.addListener(ItemBehaviourEvents::onLogout);
         NeoForge.EVENT_BUS.addListener(AnvilCosts::onUpdate);
         NeoForge.EVENT_BUS.register(new ChatHandler());
         // Private messages: a command rather than a line, so it is gated before it runs.
@@ -126,10 +128,9 @@ public class BackUtils {
     @SubscribeEvent
     @SuppressWarnings("unused") // called by the event bus
     public void onServerStopping(ServerStoppingEvent event) {
-        // Dropped rather than closed: every statement opens and closes a connection of its own, so a
-        // manager holds nothing that a session's end could leave open. What ends here is this
-        // session's reference to the files, so nothing looks in the databases of a world that is no
-        // longer loaded.
+        // Closed now rather than merely dropped: each manager keeps its one connection between
+        // statements, so the reference going away is not enough to release the files.
+        if (data != null) data.close();
         data = null;
     }
 

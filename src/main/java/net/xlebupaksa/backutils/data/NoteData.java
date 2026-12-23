@@ -146,7 +146,8 @@ public final class NoteData extends DataManager {
         String uuid = player.toString();
         String now = Instant.now().toString();
         String name = playerName == null ? "" : playerName;
-        try (Connection connection = openConnection()) {
+        try {
+            Connection connection = connection();
             try (Statement begin = connection.createStatement()) {
                 begin.execute("BEGIN IMMEDIATE");
             }
@@ -230,7 +231,7 @@ public final class NoteData extends DataManager {
         try (Statement rollback = connection.createStatement()) {
             rollback.execute("ROLLBACK");
         } catch (SQLException ignored) {
-            // The connection is about to close; a failed rollback has nothing left to repair.
+            // Nothing left to repair: the statement that failed has already been reported.
         }
     }
 }

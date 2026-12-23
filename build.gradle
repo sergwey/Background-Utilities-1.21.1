@@ -27,10 +27,32 @@ sourceSets.main.resources {
 }
 
 repositories {
-    // ember's text api
-    maven { url 'https://maven.tysontheember.dev' }
-    // ldlib2
-    maven { url = "https://maven.firstdark.dev/snapshots" }
+    // ember's text api. Filtered to its own group as well: this host is asked about nothing else, so
+    // an outage or rate limit there cannot fail a resolution for a mod's artefact it never served.
+    maven {
+        url = 'https://maven.tysontheember.dev'
+        content { includeGroupByRegex 'net\\.tysontheember(\\..*)?' }
+    }
+    // JUnit, for src/test — and only the groups JUnit and its own dependencies live in. The filter
+    // keeps Maven Central from being asked about a mod's artefact, which is what a repository that
+    // was listed for the tests should never be answering questions about.
+    maven {
+        url = 'https://repo1.maven.org/maven2'
+        content {
+            includeGroup 'org.junit.jupiter'
+            includeGroup 'org.junit.platform'
+            includeGroup 'org.opentest4j'
+            includeGroup 'org.apiguardian'
+        }
+    }
+    // ldlib2, and kilagraph under the same group (Photon's runtime dependency). The group filter
+    // keeps this snapshot repository from being asked for anything else: a snapshot host is the
+    // likeliest of the lot to be asked for an artefact that was since cleaned up, and every group
+    // it is never asked for is a 404 it cannot answer with.
+    maven {
+        url = "https://maven.firstdark.dev/snapshots"
+        content { includeGroupByRegex 'com\\.lowdragmc(\\..*)?' }
+    }
     // Sinytra Connector, the Forgified Fabric API and Symbol Chat: the bridge that lets a Fabric mod
     // load on NeoForge, and the two mods it is there for. Modrinth's maven serves the same files their
     // download pages do, and this build has fetched all three from it. The group filter keeps this
@@ -229,6 +251,22 @@ neoForge {
             sourceSet(sourceSets.main)
         }
     }
+
+    // JUnit, run on the game's own classpath: `src/test` holds the checks that need no game running
+    // and no window open, and some of them (the client chest's page files) are written in Minecraft's
+    // own NBT classes, which only exist on that classpath. See src/test/java for what is covered.
+    unitTest {
+        enable()
+        testedMod = mods."${mod_id}"
+    }
+}
+
+test {
+    useJUnitPlatform()
+    testLogging {
+        events 'failed', 'skipped'
+        exceptionFormat = 'full'
+    }
 }
 
 // Sets up a dependency configuration called 'localRuntime'.
@@ -287,6 +325,11 @@ configurations {
 
 dependencies {
     implementation 'net.tysontheember.emberstextapi:emberstextapi-neoforge-1.21.1:3.0.3'
+
+    // JUnit, for the checks in src/test. The launcher is what Gradle itself needs to start the
+    // platform; the jupiter engine is what runs the tests.
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     implementation("com.lowdragmc.ldlib2:ldlib2-neoforge-${minecraft_version}:${ldlib2_version}:all")
 
@@ -399,7 +442,7 @@ publishing {
     }
     repositories {
         maven {
-            url "file://${project.projectDir}/repo"
+            url = "file://${project.projectDir}/repo"
         }
     }
 }

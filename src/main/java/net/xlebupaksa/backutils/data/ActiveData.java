@@ -29,10 +29,7 @@ public class ActiveData extends DataManager {
      */
     @Override
     public void initDb() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("CREATE TABLE IF NOT EXISTS active_profile (" +
                     "player_name TEXT PRIMARY KEY, " +
                     "name_profile_id INTEGER NOT NULL, " +
@@ -42,10 +39,7 @@ public class ActiveData extends DataManager {
             throw new RuntimeException("Epic SQL connection fail at active", e);
         }
 
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_active_profile_player_nocase " +
                     "ON active_profile(player_name COLLATE NOCASE);");
         } catch (SQLException e) {

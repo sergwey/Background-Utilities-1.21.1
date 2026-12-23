@@ -80,8 +80,14 @@ config="${mod_id}.mixins.json"
     type="required" #mandatory
     # Optional field describing why the dependency is required or why it is incompatible
     # reason="..."
-    # The version range of the dependency
-    versionRange="[${neo_version},)" #mandatory
+    # The version range of the dependency.
+    #
+    # The 21.1 line as a whole rather than ${neo_version} onwards: this used to name the exact
+    # version the build compiles against, which turned "built on the newest 21.1.x that existed that
+    # day" into "a server on any earlier 21.1.x cannot load this mod" — a refusal with nothing behind
+    # it, since nothing here calls an API the earlier 21.1 releases have not got. The minor line is
+    # the promise: any NeoForge 21.1, and not a later minor that would bring a different Minecraft.
+    versionRange="[21.1,21.2)" #mandatory
     # An ordering relationship for the dependency.
     # BEFORE - This mod is loaded BEFORE the dependency
     # AFTER - This mod is loaded AFTER the dependency

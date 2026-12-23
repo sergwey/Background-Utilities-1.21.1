@@ -7,9 +7,9 @@ import net.xlebupaksa.backutils.BackUtils;
 import net.xlebupaksa.backutils.BackUtilsConfig;
 
 /** Tells operators that an action just happened. */
-public final class AdminAlerts {
+public final class AdminAlertSender {
 
-    private AdminAlerts() {}
+    private AdminAlertSender() {}
 
     /**
      * Sends the alert for one entry to every operator who should hear about it.

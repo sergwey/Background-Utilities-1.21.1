@@ -15,7 +15,7 @@ import net.xlebupaksa.backutils.BackUtilsSettings;
 import net.xlebupaksa.backutils.data.MarkupUtil;
 import net.xlebupaksa.backutils.freeze.FreezeState;
 import net.xlebupaksa.backutils.moderation.TabHidden;
-import net.xlebupaksa.backutils.network.AdminAlerts;
+import net.xlebupaksa.backutils.network.AdminAlertSender;
 import net.xlebupaksa.backutils.network.AdminNetwork;
 import net.xlebupaksa.backutils.network.BannerTextNetwork;
 import net.xlebupaksa.backutils.profile.ProfileLoader;
@@ -143,7 +143,7 @@ public class BackUtilsCommands {
                         "Your client cannot open the administrator menu."));
                 return 0;
             }
-            AdminAlerts.openMenu(player);
+            AdminAlertSender.openMenu(player);
             return 1;
         } catch (Exception e) {
             ctx.getSource().sendFailure(Component.literal("Error: " + e.getMessage()));

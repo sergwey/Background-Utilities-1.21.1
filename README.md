@@ -208,9 +208,17 @@ sent it, and a client without this mod draws none.
 
 ```
 ./gradlew build
+./gradlew test
 ```
 
-The workflow in `.github/workflows/build.yml` does the same.
+`build` runs the JUnit tests in `src/test` as part of the build. The workflow in
+`.github/workflows/build.yml` does the same.
+
+A build on a machine — or a runner — that has never built this project before downloads about
+350 MB before it compiles anything: the Gradle distribution and the mod's dependencies. The Actions
+cache that saves that on GitHub is dropped after a week without a run, so the first build after a
+quiet week is a cold one; if it fails while resolving rather than compiling, re-run it before
+believing the code is at fault.
 
 ## Releases
 

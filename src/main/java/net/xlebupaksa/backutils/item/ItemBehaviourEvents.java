@@ -1,5 +1,8 @@
 package net.xlebupaksa.backutils.item;
 
+import net.minecraft.commands.CommandResultCallback;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -9,9 +12,12 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.xlebupaksa.backutils.BackUtils;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -59,7 +65,24 @@ public final class ItemBehaviourEvents {
      */
     private static final int BEHAVIOUR_PERMISSION = 4;
 
+    /** How much of a command list the console record quotes. */
+    private static final int MAX_LOGGED_TEXT = 400;
+
     private ItemBehaviourEvents() {}
+
+    /**
+     * Forgets a leaving player's latches.
+     *
+     * <p>Both maps are keyed by player and hold one entry per account that has used a trigger this
+     * session; nothing in the game removes them at a disconnect because nothing there needs to — a
+     * new player gets a new UUID — so a server that runs for weeks would keep a row for every account
+     * that ever swung a behaviour item. The two timestamps are worthless once the player is gone.
+     */
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        UUID id = event.getEntity().getUUID();
+        LAST_USE_TICK.remove(id);
+        USE_STARTED.remove(id);
+    }
 
     public static void onAttack(AttackEntityEvent event) {
         if (event.isCanceled()) return;
@@ -151,13 +174,18 @@ public final class ItemBehaviourEvents {
 
         MinecraftServer server = player.getServer();
         if (server == null) return;
+        // Console only: the server's record of an operator-written command having run with operator
+        // permission on somebody else's hand. Not the action log — that log is the players' — and
+        // not a chat message, because the whole point is that the table sees nothing of it.
+        BackUtils.LOGGER.info("[itembehaviour] {} used {} ({}): {}{}", player.getName().getString(),
+                BuiltInRegistries.ITEM.getKey(stack.getItem()), cooldownKey == null ? "eaten" : cooldownKey,
+                hasCommands ? lines(trigger.commands) : "",
+                hasTargetCommands ? (hasCommands ? "; " : "") + "on the target: " + lines(trigger.targetCommands) : "");
         if (hasCommands) {
-            execute(server, player.createCommandSourceStack().withPermission(BEHAVIOUR_PERMISSION),
-                    trigger.commands);
+            execute(server, behaviourSource(player.createCommandSourceStack()), trigger.commands);
         }
         if (hasTargetCommands && !target.isRemoved()) {
-            execute(server, target.createCommandSourceStack().withPermission(BEHAVIOUR_PERMISSION),
-                    trigger.targetCommands);
+            execute(server, behaviourSource(target.createCommandSourceStack()), trigger.targetCommands);
         }
 
         if (useCooldown && cooldownKey != null && trigger.cooldownSeconds > 0.0f) {
@@ -167,6 +195,36 @@ public final class ItemBehaviourEvents {
             // have the same marker. It is not the vanilla item cooldown, which is per item type.
             player.getInventory().setChanged();
         }
+    }
+
+    /**
+     * The source an item's commands run under.
+     *
+     * <p>Operator permission, because the commands were written by an operator in the item editor and
+     * an ordinary player using the item must not have every one of them fail on its own permissions.
+     * <b>Silent, because the player is not the one who wrote them.</b> A behaviour that is meant to
+     * show something says so in its own command ({@code tellraw} to a named target, {@code title} to a
+     * named player); the command's own result — "Gave 1 [Diamond] to Dev", the red text of a command
+     * that would not parse — belongs to the operator who wrote it and to nobody at the table. So the
+     * output is suppressed (which is what stops {@code sendSuccess}, the operator broadcast, and the
+     * failure text alike) and the result callback is the empty one.
+     */
+    private static CommandSourceStack behaviourSource(CommandSourceStack base) {
+        return base.withPermission(BEHAVIOUR_PERMISSION)
+                .withSuppressedOutput()
+                .withCallback(CommandResultCallback.EMPTY);
+    }
+
+    /**
+     * {@return the commands as one line of the console record}
+     *
+     * <p>Cut short past {@value #MAX_LOGGED_TEXT} characters: an item may carry thirty-two commands of
+     * up to 256 characters, and a record that says what ran does not have to be the whole of it.
+     */
+    private static String lines(List<String> commands) {
+        String joined = String.join(" | ", commands);
+        if (joined.length() > MAX_LOGGED_TEXT) joined = joined.substring(0, MAX_LOGGED_TEXT) + "…";
+        return commands.size() + " command(s): " + joined;
     }
 
     private static void execute(MinecraftServer server,

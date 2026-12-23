@@ -1,5 +1,6 @@
 package net.xlebupaksa.backutils.effect;
 
+import net.xlebupaksa.backutils.data.DbGuard;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -94,7 +95,7 @@ public class EffectReplay {
             ServerPlayer player = event.getServer().getPlayerList().getPlayer(id);
             // A player who left while waiting is not a failure: there is nobody to tell, and the
             // entry would otherwise wait for an identity that will never come back this session.
-            if (player != null) send(player);
+            if (player != null) DbGuard.tick("the effect replay", () -> send(player));
         }
     }
 

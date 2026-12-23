@@ -14,9 +14,23 @@ import java.util.Map;
  * Base class for the mod's SQLite databases: one file each, with the table that file holds.
  *
  * <p>Every statement runs on the thread that asks for it — the server thread, in every caller this
- * has — and opens, uses and closes a connection of its own. Nothing is queued and nothing is pooled,
- * so a manager holds no resource between calls and there is nothing to shut down when the server
- * stops: the only thing that ends with the session is the reference to it.
+ * has — and every statement shares <b>one connection per database file</b>. That connection is
+ * opened on first use, kept for the life of the session and closed when the server stops.
+ *
+ * <p>It used to be one connection per statement, opened and closed around each row the game
+ * touched: a file open, two PRAGMAs and a file close paid on the tick that asked for it. Nothing
+ * about that was wrong so much as expensive, and the cost fell on the tick thread. One connection
+ * per file takes the open and the close out of the hot path; what is left per query is the
+ * statement alone.
+ *
+ * <p>Every method that touches the connection is {@code synchronized}. There is only one thread to
+ * hold the lock today, so it costs nothing while uncontended, and it is what keeps a second caller —
+ * a save from another thread, a test — from sharing the connection mid-statement.
+ *
+ * <p>A statement that fails drops the connection rather than keeping a broken one: the next call
+ * opens a fresh connection, so one {@code SQLITE_BUSY} does not poison every query after it. The
+ * exception is still thrown from here; a caller that must survive one — a ticker does — catches it
+ * at the call that runs in the tick.
  */
 public abstract class DataManager {
 
@@ -32,6 +46,9 @@ public abstract class DataManager {
 
     private final String jdbcUrl;
 
+    /** The one connection this manager keeps, or null before the first statement and after close. */
+    private Connection connection;
+
     protected DataManager(Path worldPath, String fileName) {
         Path dbPath = worldPath.resolve("serverconfig").resolve("backutils");
         this.jdbcUrl = "jdbc:sqlite:" + dbPath.resolve(fileName);
@@ -39,25 +56,58 @@ public abstract class DataManager {
 
     public abstract void initDb();
 
-    protected Connection openConnection() throws SQLException {
-        Connection connection = DriverManager.getConnection(jdbcUrl);
-        try (Statement pragma = connection.createStatement()) {
-            // Every statement opens its own connection, so the pragmas are applied every
-            // time. journal_mode is stored in the database file itself; busy_timeout is per
-            // connection. Without them, a statement that meets another connection using the
-            // same file fails with SQLITE_BUSY instead of waiting its turn.
+    /**
+     * {@return the connection this manager keeps}, opened on first use and reused after that.
+     *
+     * <p>The PRAGMAs belong here rather than beside every statement: {@code journal_mode} is stored
+     * in the database file itself, and {@code busy_timeout} is a property of the connection — which
+     * is now one connection instead of a new one per query. Without the timeout a statement that
+     * meets another connection using the same file fails with {@code SQLITE_BUSY} instead of waiting
+     * its turn.
+     */
+    protected synchronized Connection connection() throws SQLException {
+        if (connection != null) {
+            try {
+                if (!connection.isClosed()) return connection;
+            } catch (SQLException e) {
+                // Cannot even say whether it is open: treated as closed and replaced below.
+            }
+            discardConnection();
+        }
+
+        Connection opened = DriverManager.getConnection(jdbcUrl);
+        try (Statement pragma = opened.createStatement()) {
             pragma.execute("PRAGMA journal_mode = WAL");
             pragma.execute("PRAGMA busy_timeout = 5000");
         } catch (SQLException e) {
             // Not fatal: the connection still works, just without the concurrency guards.
             BackUtils.LOGGER.warn("Could not apply SQLite pragmas to {}", jdbcUrl, e);
         }
-        return connection;
+        connection = opened;
+        return opened;
     }
 
-    protected <T> List<T> query(String sql, RowMapper<T> mapper, Object... params) {
-        try (Connection conn = openConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+    /** Drops the kept connection, if there is one, so that the next call opens a fresh one. */
+    private synchronized void discardConnection() {
+        if (connection == null) return;
+        try {
+            connection.close();
+        } catch (SQLException e) {
+            // Already unusable; a failed close leaves nothing left to repair.
+        }
+        connection = null;
+    }
+
+    /**
+     * Closes the kept connection. Called when the server stops, after which the next statement
+     * opens one again.
+     */
+    public synchronized void close() {
+        discardConnection();
+    }
+
+    protected synchronized <T> List<T> query(String sql, RowMapper<T> mapper, Object... params) {
+        try (PreparedStatement ps = connection().prepareStatement(sql)) {
             bind(ps, params);
             try (ResultSet rs = ps.executeQuery()) {
                 List<T> out = new ArrayList<>();
@@ -65,29 +115,30 @@ public abstract class DataManager {
                 return out;
             }
         } catch (SQLException e) {
+            discardConnection();
             throw new RuntimeException("Query failed: " + sql, e);
         }
     }
 
-    protected int update(String sql, Object... params) {
-        try (Connection conn = openConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+    protected synchronized int update(String sql, Object... params) {
+        try (PreparedStatement ps = connection().prepareStatement(sql)) {
             bind(ps, params);
             return ps.executeUpdate();
         } catch (SQLException e) {
+            discardConnection();
             throw new RuntimeException("Update failed: " + sql, e);
         }
     }
 
-    protected long insertAndGetId(String sql, Object... params) {
-        try (Connection conn = openConnection();
-             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+    protected synchronized long insertAndGetId(String sql, Object... params) {
+        try (PreparedStatement ps = connection().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             bind(ps, params);
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 return keys.next() ? keys.getLong(1) : -1L;
             }
         } catch (SQLException e) {
+            discardConnection();
             throw new RuntimeException("Insert failed: " + sql, e);
         }
     }

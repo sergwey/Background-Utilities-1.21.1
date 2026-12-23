@@ -46,10 +46,7 @@ public class SilenceData extends DataManager {
 
     @Override
     public void initDb() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("CREATE TABLE IF NOT EXISTS silence (" +
                     "player_name TEXT PRIMARY KEY, " +
                     "actions INTEGER NOT NULL DEFAULT 0, " +
@@ -67,8 +64,7 @@ public class SilenceData extends DataManager {
         addColumn("msg", "INTEGER NOT NULL DEFAULT 0");
         // The one place the table is opened, and so the only place it is read whole: the constructor
         // reaches it, initAll reaches it again, and either is how a session begins looking at a
-        // world's silences. Doing it after the connection above is closed keeps one connection open
-        // at a time, as every other statement here does.
+        // world's silences.
         reload();
     }
 

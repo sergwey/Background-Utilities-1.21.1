@@ -81,11 +81,11 @@ public record ActionLogEntry(
 
     /** Fills both name placeholders, which always resolve to the same player. */
     private static String fill(String template, String name, boolean underlined) {
-        String shown = ProfileText.underlined(name == null ? "" : name, underlined);
-        String possessive = ProfileText.underlined(ProfileText.possessive(name), underlined);
+        String shown = ProfilePlaceholders.underlined(name == null ? "" : name, underlined);
+        String possessive = ProfilePlaceholders.underlined(ProfilePlaceholders.possessive(name), underlined);
         String text = template
-                .replace(ProfileText.POSSESSIVE_PLACEHOLDER, possessive)
-                .replace(ProfileText.PLAYER_PLACEHOLDER, shown);
+                .replace(ProfilePlaceholders.POSSESSIVE_PLACEHOLDER, possessive)
+                .replace(ProfilePlaceholders.PLAYER_PLACEHOLDER, shown);
         // A placeholder that resolved to nothing must not leave a gap behind it: one roll format
         // has to read both "Dev's dice rolled 42/100!" and "dice rolled 42/100!".
         return text.replaceAll("[ \\t]{2,}", " ").trim();

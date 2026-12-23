@@ -25,10 +25,7 @@ public class NameData extends DataManager {
 
     @Override
     public void initDb() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("CREATE TABLE IF NOT EXISTS name_profile (" +
                     "name_profile_id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                     "name_profile_name TEXT NOT NULL, " +
@@ -62,10 +59,7 @@ public class NameData extends DataManager {
      * the new one names the collation so that neither is rebuilt on the next start.
      */
     private void createIndexes() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("DROP INDEX IF EXISTS idx_name_profile_player;");
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_name_profile_player_nocase " +
                     "ON name_profile(player_name COLLATE NOCASE);");
@@ -73,10 +67,7 @@ public class NameData extends DataManager {
             BackUtils.LOGGER.warn("Could not index name_profile(player_name)", e);
         }
 
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_name_profile_player_name " +
                     "ON name_profile(player_name, name_profile_name);");
         } catch (SQLException e) {

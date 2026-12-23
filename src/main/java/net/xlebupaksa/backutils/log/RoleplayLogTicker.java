@@ -1,5 +1,6 @@
 package net.xlebupaksa.backutils.log;
 
+import net.xlebupaksa.backutils.data.DbGuard;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -26,7 +27,7 @@ public class RoleplayLogTicker {
         MinecraftServer server = event.getServer();
         if (++ticks < SWEEP_INTERVAL_TICKS) return;
         ticks = 0;
-        RoleplayLogBroadcaster.flushPending(server);
+        DbGuard.tick("the roleplay log sweep", () -> RoleplayLogBroadcaster.flushPending(server));
     }
 
     /**

@@ -26,10 +26,7 @@ public class ChatData extends DataManager {
 
     @Override
     public void initDb() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("CREATE TABLE IF NOT EXISTS chat_profile (" +
                     "chat_profile_id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                     "chat_profile_name TEXT NOT NULL, " +
@@ -50,10 +47,7 @@ public class ChatData extends DataManager {
      * column is there.
      */
     private void addSoundColumn() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("ALTER TABLE chat_profile ADD COLUMN sound TEXT NOT NULL DEFAULT ''");
         } catch (SQLException e) {
             // Already present.
@@ -65,10 +59,7 @@ public class ChatData extends DataManager {
      * why the index on the owner is built with {@code COLLATE NOCASE} and why the unique one is not.
      */
     private void createIndexes() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             // The comparison below is written COLLATE NOCASE, which an index over the plain column cannot
             // serve — so the index is made to match the comparison. One already there under the plain name
             // is dropped, and the new one is not given that same name: dropping and recreating it on every
@@ -81,10 +72,7 @@ public class ChatData extends DataManager {
             BackUtils.LOGGER.warn("Could not index chat_profile(player_name)", e);
         }
 
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_chat_profile_player_name " +
                     "ON chat_profile(player_name, chat_profile_name);");
         } catch (SQLException e) {

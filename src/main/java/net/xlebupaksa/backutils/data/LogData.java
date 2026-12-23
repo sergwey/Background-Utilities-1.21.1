@@ -76,10 +76,7 @@ public class LogData extends DataManager {
 
     @Override
     public void initDb() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("CREATE TABLE IF NOT EXISTS action_log (" +
                     "log_id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                     "access_list TEXT NOT NULL, " +
@@ -113,10 +110,7 @@ public class LogData extends DataManager {
      * because the contents are what every witness is sent.
      */
     private void addAdminNoteColumn() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("ALTER TABLE action_log ADD COLUMN admin_note TEXT NOT NULL DEFAULT ''");
             BackUtils.LOGGER.info("Added action_log.admin_note");
         } catch (SQLException e) {
@@ -132,10 +126,7 @@ public class LogData extends DataManager {
     private void addHidingColumns() {
         for (String column : new String[]{"hidden_all INTEGER NOT NULL DEFAULT 0",
                 "hidden_from TEXT NOT NULL DEFAULT ''"}) {
-            try (
-                    Connection connection = openConnection();
-                    Statement stmt = connection.createStatement()
-            ) {
+            try (Statement stmt = connection().createStatement()) {
                 stmt.execute("ALTER TABLE action_log ADD COLUMN " + column);
             } catch (SQLException e) {
                 // Already there, which is the normal case after the first start.
@@ -151,10 +142,7 @@ public class LogData extends DataManager {
     private void addPendingEchoColumns() {
         for (String column : new String[]{"roller_id TEXT NOT NULL DEFAULT ''",
                 "echo_id INTEGER NOT NULL DEFAULT 0"}) {
-            try (
-                    Connection connection = openConnection();
-                    Statement stmt = connection.createStatement()
-            ) {
+            try (Statement stmt = connection().createStatement()) {
                 stmt.execute("ALTER TABLE pending_hidden_roll ADD COLUMN " + column);
             } catch (SQLException e) {
                 // Already there, which is the normal case after the first start.
@@ -165,10 +153,7 @@ public class LogData extends DataManager {
     /** Adds where an action happened, so an administrator can be teleported to it. */
     private void addPositionColumns() {
         for (String column : new String[]{"dimension TEXT", "x REAL", "y REAL", "z REAL"}) {
-            try (
-                    Connection connection = openConnection();
-                    Statement stmt = connection.createStatement()
-            ) {
+            try (Statement stmt = connection().createStatement()) {
                 stmt.execute("ALTER TABLE action_log ADD COLUMN " + column);
             } catch (SQLException e) {
                 // Already there, which is the normal case after the first start.
@@ -182,19 +167,13 @@ public class LogData extends DataManager {
      * because it also fires when the columns are already present.
      */
     private void addActorColumns() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("ALTER TABLE action_log ADD COLUMN actor_id TEXT");
             BackUtils.LOGGER.info("Added action_log.actor_id");
         } catch (SQLException e) {
             // Already there.
         }
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("ALTER TABLE action_log ADD COLUMN actor_name TEXT");
             BackUtils.LOGGER.info("Added action_log.actor_name");
         } catch (SQLException e) {
@@ -203,10 +182,7 @@ public class LogData extends DataManager {
     }
 
     private void createIndexes() {
-        try (
-                Connection connection = openConnection();
-                Statement stmt = connection.createStatement()
-        ) {
+        try (Statement stmt = connection().createStatement()) {
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_action_log_actor " +
                     "ON action_log(actor_id);");
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_pending_hidden_roll_reveal " +
@@ -425,8 +401,15 @@ public class LogData extends DataManager {
      * @return the new log id, or -1 when it could not be written
      */
     public long revealPendingRoll(PendingRoll pending) {
-        try (Connection connection = openConnection()) {
-            connection.setAutoCommit(false);
+        try {
+            Connection connection = connection();
+            // BEGIN IMMEDIATE rather than setAutoCommit(false): the connection is kept between
+            // statements now, and a connection left with autocommit off would silently stop
+            // committing every statement that followed this one. The transaction is opened and
+            // closed in SQL, so the connection is always handed back the way it was found.
+            try (Statement begin = connection.createStatement()) {
+                begin.execute("BEGIN IMMEDIATE");
+            }
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO action_log (access_list, contents, actor_id, actor_name, " +
                             "dimension, x, y, z, admin_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '')",
@@ -450,15 +433,25 @@ public class LogData extends DataManager {
 
                 delete.setLong(1, pending.id());
                 delete.executeUpdate();
-                connection.commit();
+                try (Statement commit = connection.createStatement()) {
+                    commit.execute("COMMIT");
+                }
                 return logId;
             } catch (SQLException e) {
-                connection.rollback();
+                rollback(connection);
                 throw e;
             }
         } catch (SQLException e) {
             BackUtils.LOGGER.error("Could not reveal hidden roll {}", pending.id(), e);
             return -1L;
+        }
+    }
+
+    private static void rollback(Connection connection) {
+        try (Statement rollback = connection.createStatement()) {
+            rollback.execute("ROLLBACK");
+        } catch (SQLException ignored) {
+            // Nothing left to repair: the statement that failed has already been reported.
         }
     }
 

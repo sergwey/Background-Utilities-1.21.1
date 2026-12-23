@@ -14,7 +14,7 @@ import net.xlebupaksa.backutils.data.ProfileSnapshot;
 public final class ProfileText {
 
     /** Replaced with the acting player's name. Matches the data-layer constant. */
-    public static final String PLAYER = net.xlebupaksa.backutils.data.ProfileText.PLAYER_PLACEHOLDER;
+    public static final String PLAYER = net.xlebupaksa.backutils.data.ProfilePlaceholders.PLAYER_PLACEHOLDER;
 
     public static final String MESSAGE = "{m}";
 

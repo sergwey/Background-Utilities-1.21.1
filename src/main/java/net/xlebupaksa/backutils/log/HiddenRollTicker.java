@@ -1,5 +1,6 @@
 package net.xlebupaksa.backutils.log;
 
+import net.xlebupaksa.backutils.data.DbGuard;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -22,6 +23,6 @@ public final class HiddenRollTicker {
     public void onServerTick(ServerTickEvent.Post event) {
         if (++ticks < CHECK_INTERVAL_TICKS) return;
         ticks = 0;
-        Rolls.revealDue(event.getServer());
+        DbGuard.tick("the hidden roll reveal", () -> Rolls.revealDue(event.getServer()));
     }
 }
