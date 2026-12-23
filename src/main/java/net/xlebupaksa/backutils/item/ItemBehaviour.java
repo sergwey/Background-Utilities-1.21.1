@@ -110,6 +110,42 @@ public final class ItemBehaviour {
         });
     }
 
+    /**
+     * {@return how much of the stack's behaviour cooldown is left}, 1 right after a trigger ran and 0
+     *         once every trigger is ready again
+     *
+     * <p>Read from this stack's own marker, which is what lets the hotbar and inventory draw the sweep
+     * vanilla draws for an ender pearl while keeping it on the one stack: vanilla's cooldown is keyed by
+     * the item type and would shade every copy of the sword that was used.
+     *
+     * <p>The total a fraction is taken over comes from the behaviour stored on the same stack, so a
+     * cooldown that was written before the operator shortened the trigger still fills the whole 16
+     * pixels at its start and simply drains sooner.
+     */
+    public static float cooldownFraction(ItemStack stack, double gameTime) {
+        if (stack == null || stack.isEmpty()) return 0.0F;
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null) return 0.0F;
+        CompoundTag tag = data.copyTag();
+        if (!tag.contains(COOLDOWN_KEY)) return 0.0F;
+        return fraction(tag.getCompound(COOLDOWN_KEY), from(stack), gameTime);
+    }
+
+    /** {@return the largest fraction left over the two triggers that have a cooldown}, clamped to 0..1 */
+    static float fraction(CompoundTag cooldownRoot, ItemBehaviour behaviour, double gameTime) {
+        float left = Math.max(remaining(cooldownRoot, "attack", behaviour.attack, gameTime),
+                remaining(cooldownRoot, "use", behaviour.use, gameTime));
+        return Math.max(0.0F, Math.min(1.0F, left));
+    }
+
+    private static float remaining(CompoundTag cooldownRoot, String key, Trigger trigger, double gameTime) {
+        if (!cooldownRoot.contains(key)) return 0.0F;
+        double ticksLeft = cooldownRoot.getLong(key) - gameTime;
+        if (ticksLeft <= 0.0) return 0.0F;
+        float total = Math.max(1.0F, Math.round(trigger.cooldownSeconds * 20.0F));
+        return (float) (ticksLeft / total);
+    }
+
     /** Writes this behaviour onto a stack, or removes the marker when there is nothing to write. */
     public void apply(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return;

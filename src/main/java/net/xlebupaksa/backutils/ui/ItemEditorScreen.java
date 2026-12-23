@@ -1584,8 +1584,10 @@ public final class ItemEditorScreen extends ScaledScreen {
         }
 
         List<Component> lines = new ArrayList<>();
+        // Blank lines are kept here too: the lore the item ends up with has them, and the copy is what
+        // the icon is drawn from and what the editor says the item is about to be.
         for (String line : lore) {
-            if (!line.isEmpty()) lines.add(ItemEdit.line(line));
+            lines.add(ItemEdit.line(line));
         }
         if (lines.isEmpty()) {
             preview.remove(DataComponents.LORE);
@@ -1828,7 +1830,13 @@ public final class ItemEditorScreen extends ScaledScreen {
     private static List<Wrapped> wrap(Font font, String markup, int width) {
         String shown = ItemEdit.shown(markup);
         List<Wrapped> out = new ArrayList<>();
-        if (shown.isEmpty()) return out;
+        // A line with no characters is still a line: it is the gap the operator typed between two lines
+        // of lore, and it takes the height of one row without drawing anything. Dropping it closed the
+        // gap up in the preview while the item itself kept it.
+        if (shown.isEmpty()) {
+            out.add(new Wrapped(Component.empty(), List.of(), false));
+            return out;
+        }
 
         // When the library will draw the markup as its own characters — see ItemEdit.drawnAsCharacters —
         // a row is a slice of those characters and nothing else, drawn as a literal of that slice. Written

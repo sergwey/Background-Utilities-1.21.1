@@ -306,8 +306,8 @@ public class ItemAdvancedScreen extends ScaledScreen {
                 0, Integer.MAX_VALUE, () -> properties.nutrition,
                 value -> properties.nutrition = value)
                 .setTips(Component.translatable("backutils.item_editor.tooltip.nutrition")));
-        group.addConfigurator(number("backutils.item_editor.label.saturation",
-                0.0f, Float.MAX_VALUE, () -> properties.saturation,
+        group.addConfigurator(integer("backutils.item_editor.label.saturation",
+                0, Integer.MAX_VALUE, () -> properties.saturation,
                 value -> properties.saturation = value)
                 .setTips(Component.translatable("backutils.item_editor.tooltip.saturation")));
         group.addConfigurator(bool("backutils.item_editor.label.can_always_eat",

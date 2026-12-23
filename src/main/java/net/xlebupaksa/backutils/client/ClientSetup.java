@@ -50,6 +50,9 @@ public final class ClientSetup {
         // started again from the rows it holds. Its own listener rather than another subscriber on
         // the common bus, and on the mod bus like the client config.
         modEventBus.addListener(PlacedEffects::onRegisterReloadListeners);
+        // The behaviour cooldown shade over a slot, from the stack's own marker instead of the game's
+        // per-item cooldowns.
+        modEventBus.addListener(BehaviourCooldownDecorator::onRegisterDecorations);
         ClientConfigLoader.register(modEventBus);
         ChatScreenOverlayHandler.register();
         AdminCornerHandler.register();
