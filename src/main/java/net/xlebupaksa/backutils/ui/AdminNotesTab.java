@@ -11,6 +11,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.TextArea;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.xlebupaksa.backutils.client.SymbolChatPanel;
@@ -352,6 +353,9 @@ public final class AdminNotesTab {
         // Minecraft's own font is drawn on a 9 px line. An integer 9 here is the native size, so the
         // glyphs are not resampled by a fractional font scale, which is what made the notes look
         // soft at 11 px. The line spacing is kept at 1 so smaller text still reads as a block.
+        // The library's default placeholder is "Empty", which reads as a verdict on the note;
+        // the meta line already says "No notes yet" when there is nothing to show.
+        editor.textAreaStyle(s -> s.placeholder(Component.empty()));
         editor.textAreaStyle(s -> s.fontSize(9f).lineSpacing(1f)
                 .viewMode(ScrollerMode.BOTH)
                 .verticalScrollDisplay(ScrollDisplay.ALWAYS)

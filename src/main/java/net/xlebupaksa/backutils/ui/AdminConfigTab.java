@@ -288,17 +288,20 @@ public final class AdminConfigTab {
     // One setting
     // ------------------------------------------------------------------
 
-    /** {@return the block for one setting: its row, then the config file's explanation} */
+    /**
+     * {@return the block for one setting: its row, and the preview lines a markup setting needs}
+     *
+     * <p>The explanation the config file carries is a tooltip on the row now, not a paragraph under
+     * every one of them: eleven settings with a sentence each is a wall of grey text that has to be
+     * scrolled past to reach the next control, and the sentence is only wanted when the setting is
+     * being looked at.
+     */
     private UIElement block(AdminConfigPayload.Row setting) {
-        List<String> explanation = commentRows(setting);
-        int explanationHeight = Math.max(COMMENT, explanation.size() * COMMENT);
-
         UIElement row = new UIElement();
         row.layout(l -> l.widthPercent(100).height(ROW)
                 .flexDirection(FlexDirection.ROW).alignItems(AlignItems.CENTER).gapAll(GAP));
         row.style(s -> s.background(new ColorRectTexture(ROW_IDLE))
-                .tooltips(Component.literal(configText("backutils.config.comment." + setting.key(),
-                        String.join(" ", setting.comment())))));
+                .tooltips(Component.literal(commentText(setting))));
 
         Label label = text(settingLabel(setting), PLAIN, 9f, ROW);
         settingLabels.put(setting.key(), label);
@@ -306,7 +309,7 @@ public final class AdminConfigTab {
         row.addChild(label);
 
         UIElement block = new UIElement();
-        block.layout(l -> l.widthPercent(100).height(ROW + explanationHeight + 2)
+        block.layout(l -> l.widthPercent(100).height(ROW + 2)
                 .flexDirection(FlexDirection.COLUMN));
         boolean previewed = false;
         boolean palette = false;
@@ -329,7 +332,7 @@ public final class AdminConfigTab {
                 // the tags as they are rather than what they will draw, so both are previewed.
                 previewed = isSeparator(setting.key()) || Rolls.isFormat(setting.key());
                 if (previewed) block.layout(l -> l.widthPercent(100)
-                        .height(ROW + explanationHeight + 2 + PREVIEW_HEIGHT)
+                        .height(ROW + 2 + PREVIEW_HEIGHT)
                         .flexDirection(FlexDirection.COLUMN));
             }
             case CHOICE -> row.addChild(selectorFor(setting));
@@ -337,10 +340,6 @@ public final class AdminConfigTab {
         }
 
         block.addChild(row);
-
-        MarkupLabel comment = new MarkupLabel(explanation, COMMENT, MUTED);
-        comment.layout(l -> l.widthPercent(100).height(explanationHeight));
-        block.addChild(comment);
 
         if (previewed) {
             MarkupLabel preview = new MarkupLabel(List.of(""), COMMENT + 2, PLAIN);
@@ -350,12 +349,18 @@ public final class AdminConfigTab {
             updatePreview(setting.key());
         }
 
-        // Under the row and its explanation, because that is the order the block is built in: the list
-        // itself, and the block made as tall as its rows rather than the one row everything else is.
-        if (palette) addPalette(setting, block, explanationHeight);
+        // Under the row, because that is the order the block is built in: the list itself, and the
+        // block made as tall as its rows rather than the one row everything else is.
+        if (palette) addPalette(setting, block, 0);
 
         rowElements.put(setting.key(), row);
         return block;
+    }
+
+    /** {@return the config file's explanation for a setting, translated when a translation exists} */
+    private String commentText(AdminConfigPayload.Row setting) {
+        return configText("backutils.config.comment." + setting.key(),
+                String.join(" ", setting.comment()));
     }
 
     /** A selector for a setting whose value is one of a fixed set of words, such as a sound channel. */
@@ -528,6 +533,9 @@ public final class AdminConfigTab {
         // caret at its end, and that measurement has to be of the displayed (formatted) line or the
         // first click in the field counts characters in a line that is not the one on screen.
         field.setFormatter(MarkupUtil::asLiteral);
+        // The library's default placeholder is "Empty", which reads as the value of a field that is
+        // merely blank (a banner that was cleared, say).
+        field.textFieldStyle(s -> s.placeholder(Component.empty()));
         field.setText(setting.value(), false);
         boolean number = setting.kind() == BackUtilsSettings.Kind.NUMBER;
         if (number) {
@@ -683,22 +691,6 @@ public final class AdminConfigTab {
             case "hiddenRollDelay" -> Text.of("backutils.config.unit.seconds");
             default -> "";
         };
-    }
-
-    /**
-     * {@return the explanation under a setting, wrapped to the width of the rows}
-     *
-     * <p>Wrapped rather than cut: these are sentences, and a truncated explanation hides the part that
-     * says what the value does. The block is made as tall as the lines need, so the list scrolls and
-     * nothing is lost.
-     */
-    private List<String> commentRows(AdminConfigPayload.Row setting) {
-        String text = configText("backutils.config.comment." + setting.key(),
-                String.join(" ", setting.comment()));
-        if (text.isEmpty()) return List.of();
-        int width = Math.max(120, contentWidth - 12);
-        return MarkupWrap.wrapByWidth(text, width,
-                value -> Minecraft.getInstance().font.width(value));
     }
 
     /**

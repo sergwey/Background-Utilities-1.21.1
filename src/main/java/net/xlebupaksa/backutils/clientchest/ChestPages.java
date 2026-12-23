@@ -181,7 +181,9 @@ public final class ChestPages {
         ChestPage cached = cache.get(page);
         if (cached == null || !cached.usable()) return;
         if (cached.isEmpty()) {
-            if (!files.delete(page)) {
+            // A page that was never saved has no file: "nothing to delete" is the normal answer
+            // here, and only a file that refused to go is worth an error.
+            if (files.exists(page) && !files.delete(page)) {
                 BackUtils.LOGGER.error("could not delete the file of emptied client chest page {}",
                         page + 1);
             }
@@ -254,7 +256,8 @@ public final class ChestPages {
     public void discard(int index) {
         int page = clamp(index);
         if (page(page).usable()) return;
-        if (files.delete(page)) {
+        boolean gone = !files.exists(page) || files.delete(page);
+        if (gone) {
             // The name goes with the page: a name pointing at nothing is offered by the jumps to a page
             // that is not there, and the next page at that index would inherit it.
             if (names.set(page, "")) names.save();

@@ -106,9 +106,41 @@ public abstract class ScaledScreen extends Screen {
         return super.mouseScrolled(mouseX / uiScale, mouseY / uiScale, scrollX, scrollY);
     }
 
+    /**
+     * Runs drawing that a screen does <em>after</em> {@code super.render} in the canvas coordinates
+     * it lays out in. By then the scaled pose has been popped, so anything drawn from the positions
+     * of the elements (the item preview, the profile preview, the link under the editor) would land
+     * at a different place than the element it belongs to whenever {@link #uiScale()} is below 1.
+     */
+    protected final void drawInCanvas(GuiGraphics graphics, Runnable draw) {
+        if (uiScale == 1.0F) {
+            draw.run();
+            return;
+        }
+        graphics.pose().pushPose();
+        graphics.pose().scale(uiScale, uiScale, 1.0F);
+        draw.run();
+        graphics.pose().popPose();
+    }
+
     /** Vanilla mouse handling in virtual coordinates: subclasses that run code of their own
      * before the screen's widgets do call these instead of {@code super.mouseClicked} and friends,
      * so a coordinate is never divided twice. */
+    /**
+     * Clips to a rectangle given in canvas coordinates. Used inside {@link #drawInCanvas}: the
+     * game's scissor is handed screen coordinates, not pose-relative ones, so a rectangle taken
+     * straight from canvas coordinates would clip a different spot than the one being drawn and
+     * the preview vanished entirely behind it.
+     */
+    protected final void canvasScissor(GuiGraphics graphics, int x1, int y1, int x2, int y2) {
+        if (uiScale == 1.0F) {
+            graphics.enableScissor(x1, y1, x2, y2);
+            return;
+        }
+        graphics.enableScissor(Math.round(x1 * uiScale), Math.round(y1 * uiScale),
+                Math.round(x2 * uiScale), Math.round(y2 * uiScale));
+    }
+
     protected final boolean screenMouseClicked(double x, double y, int button) {
         return super.mouseClicked(x, y, button);
     }

@@ -858,6 +858,9 @@ public final class BackUtilsMenuScreen extends ScaledScreen {
                 .flexDirection(FlexDirection.ROW).alignItems(AlignItems.CENTER).gapAll(4));
 
         Button use = rowButton(Text.of("backutils.menu.profiles.use"), 40, () -> useProfile(row));
+        // A profile that is already in use has nothing to switch to: shown, but not pressable.
+        use.setActive(!row.active());
+        if (row.active()) use.textStyle(t -> t.textColor(MUTED));   // shown as spent, not just inert
         Button edit = rowButton(Text.of("backutils.menu.profiles.edit"), 46, () -> editProfile(row));
         Button delete = rowButton(Text.of("backutils.menu.profiles.delete"), 46,
                 () -> deleteProfile(row, isDefault));
@@ -1324,7 +1327,8 @@ public final class BackUtilsMenuScreen extends ScaledScreen {
                 String count = built.nameTab.scopeText();
                 text = count.isEmpty() ? ownName() : ownName() + "  -  " + count;
             } else {
-                int count = ProfileListCache.rows().size();
+                // The default entry is listed as well (rebuildProfileList adds it), so it counts.
+                int count = ProfileListCache.rows().size() + 1;
                 text = ownName() + "  -  " + Text.of(count == 1
                         ? "backutils.profiles.profile.count"
                         : "backutils.profiles.profile.count.plural", count);

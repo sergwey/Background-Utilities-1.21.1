@@ -382,10 +382,19 @@ public final class AdminPlayersTab {
         name.layout(l -> l.height(PLAYER_ROW_HEIGHT));
 
         Label detail = new Label();
-        detail.setText(Text.of("backutils.profiles.player.detail",
-                Text.of(entry.online()
-                        ? "backutils.profiles.online" : "backutils.profiles.offline"),
-                entry.chatCount(), entry.nameCount()), false);
+        // The state, then only the counts that are not zero: "online - 0 chat, 0 name" spends a
+        // third of the row saying nothing on a player with no profiles.
+        StringBuilder detailLine = new StringBuilder("  ").append(Text.of(entry.online()
+                ? "backutils.profiles.online" : "backutils.profiles.offline"));
+        if (entry.chatCount() > 0) {
+            detailLine.append("  -  ")
+                    .append(Text.of("backutils.profiles.player.chat_count", entry.chatCount()));
+        }
+        if (entry.nameCount() > 0) {
+            detailLine.append("  -  ")
+                    .append(Text.of("backutils.profiles.player.name_count", entry.nameCount()));
+        }
+        detail.setText(detailLine.toString(), false);
         detail.textStyle(t -> t.fontSize(9f).textColor(AdminListStyle.MUTED).textShadow(false)
                 .textAlignVertical(Vertical.CENTER).adaptiveWidth(true));
         detail.layout(l -> l.height(PLAYER_ROW_HEIGHT));
