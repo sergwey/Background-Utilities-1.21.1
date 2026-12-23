@@ -4,7 +4,6 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import com.mojang.brigadier.tree.LiteralCommandNode;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -25,13 +24,16 @@ public final class ChestCommand {
     @SubscribeEvent
     public static void onRegisterClientCommands(RegisterClientCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
-        LiteralCommandNode<CommandSourceStack> node = dispatcher.register(tree());
-        // Redirected rather than duplicated: the two names have to keep answering the same way.
-        dispatcher.register(Commands.literal("cc").redirect(node));
+        // Two full trees rather than a redirect: NeoForge rebuilds the client dispatcher when the
+        // server's commands arrive (ClientCommandHandler.mergeServerCommands) and copies nodes
+        // into fresh roots, so a redirect sibling never answers - "/cc" came back as an unknown
+        // command while "/clientchest" worked (seen in the in-game chat, 1.21.1 / NeoForge 21.1.250).
+        dispatcher.register(tree("clientchest"));
+        dispatcher.register(tree("cc"));
     }
 
-    private static LiteralArgumentBuilder<CommandSourceStack> tree() {
-        return Commands.literal("clientchest")
+    private static LiteralArgumentBuilder<CommandSourceStack> tree(String rootName) {
+        return Commands.literal(rootName)
                 .executes(context -> {
                     ChestScreen.open();
                     return 1;

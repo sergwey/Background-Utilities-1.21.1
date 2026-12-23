@@ -27,6 +27,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.xlebupaksa.backutils.BackUtils;
+import net.xlebupaksa.backutils.Diag;
 import net.xlebupaksa.backutils.client.AdminAlerts;
 import net.xlebupaksa.backutils.client.AdminMenuCache;
 import net.xlebupaksa.backutils.client.BackUtilsClientConfig;
@@ -197,6 +198,7 @@ public final class BackUtilsAdminScreen extends Screen {
         // An operator can edit the config file by hand between openings.
         AdminConfigNetwork.request();
         Minecraft.getInstance().setScreen(instance);
+        Diag.log("screen: admin menu opened");
     }
 
     // ------------------------------------------------------------------

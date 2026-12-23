@@ -14,6 +14,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.xlebupaksa.backutils.Diag;
 import net.xlebupaksa.backutils.ui.ItemEditorScreen;
 import org.lwjgl.glfw.GLFW;
 
@@ -130,7 +131,10 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
      */
     public static void open(int index) {
         Screen screen = screenFor(index);
-        if (screen != null) Minecraft.getInstance().setScreen(screen);
+        if (screen != null) {
+            Minecraft.getInstance().setScreen(screen);
+            Diag.log("screen: client chest page={}", index);
+        }
     }
 
     /**

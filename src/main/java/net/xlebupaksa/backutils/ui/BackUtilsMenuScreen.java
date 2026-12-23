@@ -35,6 +35,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.xlebupaksa.backutils.BackUtils;
+import net.xlebupaksa.backutils.Diag;
 import net.xlebupaksa.backutils.client.AdminAlerts;
 import net.xlebupaksa.backutils.client.BackUtilsClientConfig;
 import net.xlebupaksa.backutils.client.Operators;
@@ -305,6 +306,7 @@ public final class BackUtilsMenuScreen extends Screen {
         // The menu's music is the server's setting, so it is asked for rather than assumed.
         PacketDistributor.sendToServer(new MenuMusicRequestPayload());
         Minecraft.getInstance().setScreen(instance);
+        Diag.log("screen: corner menu opened");
     }
 
     /**
