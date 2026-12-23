@@ -412,6 +412,12 @@ public final class BackUtilsSettings {
      * @throws IllegalArgumentException with something to show the person who typed the value
      */
     public static String check(String key, String raw) {
+        String value = checkValue(key, raw);
+        Diag.log("config: {} = {}", key, value);
+        return value;
+    }
+
+    private static String checkValue(String key, String raw) {
         Entry entry = BY_KEY.get(key);
         if (entry == null) throw new IllegalArgumentException("Unknown setting '" + key + "'.");
 
