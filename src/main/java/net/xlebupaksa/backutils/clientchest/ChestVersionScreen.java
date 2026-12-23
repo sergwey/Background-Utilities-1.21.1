@@ -1,5 +1,6 @@
 package net.xlebupaksa.backutils.clientchest;
 
+import net.xlebupaksa.backutils.ui.ScaledScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -19,7 +20,7 @@ import net.minecraft.network.chat.Component;
  * is the corruption the gate exists to prevent, and stamping it would be that corruption with a
  * receipt.
  */
-public final class ChestVersionScreen extends Screen {
+public final class ChestVersionScreen extends ScaledScreen {
 
     private final ChestPages pages;
     private final int page;
@@ -36,6 +37,7 @@ public final class ChestVersionScreen extends Screen {
 
     @Override
     protected void init() {
+        clampCanvas();
         int centre = this.width / 2;
         int top = this.height / 2 + 24;
         Button importPage = Button.builder(

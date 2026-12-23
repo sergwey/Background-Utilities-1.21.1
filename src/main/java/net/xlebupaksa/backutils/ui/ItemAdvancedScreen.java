@@ -67,7 +67,7 @@ import java.util.function.Supplier;
  * popup behaviour instead of drawing a second, flatter copy of it.
  */
 @OnlyIn(Dist.CLIENT)
-public class ItemAdvancedScreen extends Screen {
+public class ItemAdvancedScreen extends ScaledScreen {
 
     private static final int PAD = 8;
     private static final int LINE = 14;
@@ -101,6 +101,7 @@ public class ItemAdvancedScreen extends Screen {
 
     @Override
     public void init() {
+        clampCanvas();
         fill();
         ui.setScreenAndInit(this);
         addRenderableWidget(ui.getWidget());

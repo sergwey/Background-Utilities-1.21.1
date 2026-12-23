@@ -77,7 +77,7 @@ import java.util.function.IntConsumer;
  * reads so no change can quietly go unshown; see {@link #rebuildPreviewIfStale}.
  */
 @OnlyIn(Dist.CLIENT)
-public final class BackUtilsProfileEditorScreen extends Screen {
+public final class BackUtilsProfileEditorScreen extends ScaledScreen {
 
     private static final int PANEL_WIDTH = 470;
 
@@ -1151,6 +1151,7 @@ public final class BackUtilsProfileEditorScreen extends Screen {
 
     @Override
     public void init() {
+        clampCanvas();
         // The tree is built once and kept, so the captions resolved as it was built are written
         // again here: without that they would hold the language the window was first opened in.
         applyTexts(built);
@@ -1356,8 +1357,28 @@ public final class BackUtilsProfileEditorScreen extends Screen {
         docsLink = null;
     }
 
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        return virtualMouseClicked(mouseX / uiScale(), mouseY / uiScale(), button);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        return virtualMouseReleased(mouseX / uiScale(), mouseY / uiScale(), button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        return virtualMouseScrolled(mouseX / uiScale(), mouseY / uiScale(), scrollX, scrollY);
+    }
+
+    @Override
+    public void mouseMoved(double mouseX, double mouseY) {
+        virtualMouseMoved(mouseX / uiScale(), mouseY / uiScale());
+    }
+
+    private boolean virtualMouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0 && linkWidth > 0
                 && mouseX >= linkX && mouseX < linkX + linkWidth
                 && mouseY >= linkY && mouseY < linkY + linkHeight) {
@@ -1372,37 +1393,34 @@ public final class BackUtilsProfileEditorScreen extends Screen {
 
         LiteralDrawing.begin();
         try {
-            return super.mouseClicked(mouseX, mouseY, button);
+            return screenMouseClicked(mouseX, mouseY, button);
         } finally {
             LiteralDrawing.end();
         }
     }
 
-    @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    private boolean virtualMouseReleased(double mouseX, double mouseY, int button) {
         LiteralDrawing.begin();
         try {
-            return super.mouseReleased(mouseX, mouseY, button);
+            return screenMouseReleased(mouseX, mouseY, button);
         } finally {
             LiteralDrawing.end();
         }
     }
 
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    private boolean virtualMouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         LiteralDrawing.begin();
         try {
-            return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+            return screenMouseScrolled(mouseX, mouseY, scrollX, scrollY);
         } finally {
             LiteralDrawing.end();
         }
     }
 
-    @Override
-    public void mouseMoved(double mouseX, double mouseY) {
+    private void virtualMouseMoved(double mouseX, double mouseY) {
         LiteralDrawing.begin();
         try {
-            super.mouseMoved(mouseX, mouseY);
+            screenMouseMoved(mouseX, mouseY);
         } finally {
             LiteralDrawing.end();
         }

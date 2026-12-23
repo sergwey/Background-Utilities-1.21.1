@@ -61,7 +61,7 @@ import java.util.Map;
  * ldlib2 text bypasses the pipeline that Ember's markup hooks.
  */
 @OnlyIn(Dist.CLIENT)
-public final class BackUtilsAdminScreen extends Screen {
+public final class BackUtilsAdminScreen extends ScaledScreen {
 
     private static final long DOUBLE_CLICK_NANOS = 400_000_000L;
 
@@ -1033,6 +1033,7 @@ public final class BackUtilsAdminScreen extends Screen {
 
     @Override
     public void init() {
+        clampCanvas();
         // The tree is built once and kept, so the captions resolved as it was built are written
         // again here: without that they would hold the language the menu was first opened in.
         applyTexts();

@@ -82,7 +82,7 @@ import java.util.function.DoubleSupplier;
  * <p>Memory rows are plain text: ldlib2 draws with its own font, bypassing Ember's hooks.
  */
 @OnlyIn(Dist.CLIENT)
-public final class BackUtilsMenuScreen extends Screen {
+public final class BackUtilsMenuScreen extends ScaledScreen {
 
     private static final long BLINK_NANOS = 420_000_000L;
     private static final long BLINK_PHASE_NANOS = 70_000_000L;
@@ -1169,6 +1169,7 @@ public final class BackUtilsMenuScreen extends Screen {
 
     @Override
     public void init() {
+        clampCanvas();
         // The tree is built once and kept, so the captions resolved as it was built are written
         // again here: without that they would hold the language the menu was first opened in.
         applyTexts(built);

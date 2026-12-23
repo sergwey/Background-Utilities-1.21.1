@@ -63,7 +63,7 @@ import java.util.function.Consumer;
  * the same values once more before it stores them.
  */
 @OnlyIn(Dist.CLIENT)
-public final class EffectToolScreen extends Screen {
+public final class EffectToolScreen extends ScaledScreen {
 
     private static final int PANEL_WIDTH = 360;
     private static final int PAD = 10;
@@ -1033,6 +1033,7 @@ public final class EffectToolScreen extends Screen {
 
     @Override
     public void init() {
+        clampCanvas();
         applyTexts(built);
         int panelWidth = Math.min(PANEL_WIDTH, Math.max(200, this.width - 20));
         int panelHeight = Math.min(panelHeight(), Math.max(120, this.height - 20));
