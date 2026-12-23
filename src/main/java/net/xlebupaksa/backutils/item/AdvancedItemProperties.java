@@ -58,7 +58,7 @@ public final class AdvancedItemProperties {
     /** Consumable group. */
     public boolean consumable;
     public int nutrition;
-    public float saturation;
+    public int saturation;
     public boolean canAlwaysEat;
     public float eatSeconds = 1.6f;
     public final List<Effect> effects = new ArrayList<>();
@@ -100,7 +100,8 @@ public final class AdvancedItemProperties {
         out.consumable = food != null || potion != null;
         if (food != null) {
             out.nutrition = food.nutrition();
-            out.saturation = food.saturation();
+            // Stored as a whole number by the screen: a food's own fraction is rounded to the nearest.
+            out.saturation = Math.round(food.saturation());
             out.canAlwaysEat = food.canAlwaysEat();
             out.eatSeconds = food.eatSeconds() <= 0 ? 1.6f : food.eatSeconds();
         }
@@ -212,7 +213,7 @@ public final class AdvancedItemProperties {
                 foodEffects.add(new FoodProperties.PossibleEffect(() -> effect, 1.0f));
             }
             stack.set(DataComponents.FOOD, new FoodProperties(
-                    Math.max(0, nutrition), Math.max(0.0f, saturation), canAlwaysEat,
+                    Math.max(0, nutrition), (float) Math.max(0, saturation), canAlwaysEat,
                     Math.max(0.05f, eatSeconds),
                     previous == null ? Optional.empty() : previous.usingConvertsTo(),
                     foodEffects));
@@ -330,7 +331,7 @@ public final class AdvancedItemProperties {
     public String problem() {
         if (consumable) {
             if (nutrition < 0) return "Nutrition cannot be negative.";
-            if (saturation < 0.0f) return "Saturation cannot be negative.";
+            if (saturation < 0) return "Saturation cannot be negative.";
             if (eatSeconds <= 0.0f || eatSeconds > 60.0f) {
                 return "Eating time must be between 0.05 and 60 seconds.";
             }

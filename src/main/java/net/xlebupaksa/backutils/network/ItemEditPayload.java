@@ -163,7 +163,7 @@ public record ItemEditPayload(EffectToolConfigPayload.Where where, int container
         buf.writeBoolean(advanced.consumable);
         if (advanced.consumable) {
             buf.writeVarInt(advanced.nutrition);
-            buf.writeFloat(advanced.saturation);
+            buf.writeVarInt(advanced.saturation);
             buf.writeBoolean(advanced.canAlwaysEat);
             buf.writeFloat(advanced.eatSeconds);
             int effects = Math.min(advanced.effects.size(), MAX_EFFECTS);
@@ -247,7 +247,7 @@ public record ItemEditPayload(EffectToolConfigPayload.Where where, int container
         a.consumable = buf.readBoolean();
         if (a.consumable) {
             a.nutrition = buf.readVarInt();
-            a.saturation = buf.readFloat();
+            a.saturation = buf.readVarInt();
             a.canAlwaysEat = buf.readBoolean();
             a.eatSeconds = buf.readFloat();
             int effects = buf.readVarInt();
