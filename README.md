@@ -250,7 +250,9 @@ knows nothing of tags: it runs on every push and pull request, tag or not.
 `.github/workflows/release.yml` then builds the mod exactly as the development workflow does, and
 publishes a release with the jar attached, using the repository's own token — for that part no
 third-party action is involved and no outside account becomes a contributor. What a release says comes
-from `.github/release-notes.md`, so it is reviewable here rather than typed into a form at release time.
+from `.github/release-notes.md`, which is reviewable here rather than typed into a form at release
+time; under it the workflow prints **What changed in this version** — the commit subjects since the
+previous tag — because that part only exists once there are two tags to compare.
 
 The same tag can put the same jar on Modrinth, and does once the repository is told where. Set both of
 these and every release is published in both places:

@@ -1,6 +1,5 @@
 plugins {
     id 'java-library'
-    id 'maven-publish'
     id 'net.neoforged.moddev' version '2.0.147'
     id 'idea'
 }
@@ -433,20 +432,6 @@ sourceSets.main.resources.srcDir generateModMetadata
 // To avoid having to run "generateModMetadata" manually, make it run on every project reload
 neoForge.ideSyncTask generateModMetadata
 
-// Example configuration to allow publishing using the maven-publish plugin
-publishing {
-    publications {
-        register('mavenJava', MavenPublication) {
-            from components.java
-        }
-    }
-    repositories {
-        maven {
-            url = "file://${project.projectDir}/repo"
-        }
-    }
-}
-
 // The Symbol Chat compatibility stack, installed where a Fabric mod can be loaded on NeoForge.
 //
 // Copy rather than Sync, deliberately: a jar dropped into that folder by hand must never be deleted by
@@ -569,6 +554,10 @@ tasks.withType(JavaCompile).configureEach {
  * from here, deliberately: a build that cannot reach Modrinth is a build that still produces a jar, and
  * a release must not depend on a network service being up.
  *
+ * <p>It refuses more than a dirty tree or an existing tag: a branch that is behind its upstream is
+ * refused too, before anything is written, because a release committed on a stale clone is one the
+ * remote rejects after the commit and tag already exist locally.
+ *
  * <pre>
  * ./gradlew releaseVersion                    the next patch after the current mod_version
  * ./gradlew releaseVersion -PnewVersion=0.2.0 a version chosen by hand
@@ -610,6 +599,16 @@ tasks.register('releaseVersion') {
             return output.trim()
         }
 
+        // The same for a question whose answer may be "git has nothing to say": a branch with no
+        // upstream is a thing to be reported, not a git failure to be thrown, so this one answers null.
+        def gitOrNull = { String... args ->
+            try {
+                return git(*args)
+            } catch (GradleException refused) {
+                return null
+            }
+        }
+
         def properties = propertiesFile.getText('UTF-8')
         def matcher = properties =~ /(?m)^mod_version=(.*)$/
         if (!matcher.find()) throw new GradleException('no mod_version in gradle.properties')
@@ -643,6 +642,26 @@ tasks.register('releaseVersion') {
         def existing = git('tag', '--list', tag)
         if (!existing.isEmpty()) {
             throw new GradleException("the tag ${tag} already exists, and releases are not overwritten")
+        }
+
+        // Nothing is written until the branch that is about to be pushed is known to be level with
+        // its upstream. A clone that is behind commits a release on top of what the remote no longer
+        // has at its tip, and the push is refused after the commit and tag already exist locally —
+        // a half-made release, which is the one thing this task exists to avoid. Skipped for a dry
+        // run and for -Ppush=false, the two ways of asking for nothing but the version.
+        if (pushIt && !dryRun) {
+            git('fetch', 'origin', '--quiet')
+            def branch = git('rev-parse', '--abbrev-ref', 'HEAD')
+            def upstream = gitOrNull('rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}')
+            if (upstream == null) {
+                throw new GradleException("the branch ${branch} has no upstream configured: " +
+                        'there is nowhere to push a release from it')
+            }
+            def behind = git('rev-list', '--count', "HEAD..${upstream}")
+            if (behind != '0') {
+                throw new GradleException("${branch} is ${behind} commit(s) behind ${upstream}: " +
+                        'pull first — a release is committed on top of what is already published')
+            }
         }
 
         logger.lifecycle("releasing ${current} as ${target} (${tag})" +

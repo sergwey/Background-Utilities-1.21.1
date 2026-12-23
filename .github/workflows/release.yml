@@ -7,8 +7,10 @@
 #     git tag v0.1.0
 #     git push origin v0.1.0
 #
-# The notes players read are .github/release-notes.md, edited in the repository rather than typed
-# into the release form, so what a release says is reviewable in a pull request.
+# What players read under a release is printed from two things: the notes held in the repository
+# (.github/release-notes.md, which describe the mod and are reviewable in a pull request) and — under
+# them — the commits since the previous tag, which is what changed in this version. The second part
+# is added by the workflow because it only exists once there are two tags to compare.
 name: Release
 
 on:
@@ -34,6 +36,9 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
+      # v5 is the last line of gradle/actions under which setup-gradle does its own caching under
+      # the MIT licence; v6 moves caching to gradle-actions-caching, which is Gradle's commercial
+      # component.
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
@@ -45,50 +50,29 @@ jobs:
         run: |
           tag="${GITHUB_REF_NAME#v}"
           version="$(grep -m1 '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '\r')"
-          echo "tag: ${GITHUB_REF_NAME}, mod_version: ${version}"
+          modid="$(grep -m1 '^mod_id=' gradle.properties | cut -d= -f2 | tr -d '\r')"
+          echo "tag: ${GITHUB_REF_NAME}, mod_version: ${version}, mod_id: ${modid}"
           if [ "${tag}" != "${version}" ]; then
             echo "::error::tag ${GITHUB_REF_NAME} does not match mod_version ${version} in gradle.properties"
             exit 1
           fi
           echo "version=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "mod_id=${modid}" >> "${GITHUB_OUTPUT}"
           echo "minecraft=$(grep -m1 '^minecraft_version=' gradle.properties | cut -d= -f2 | tr -d '\r')" >> "${GITHUB_OUTPUT}"
 
-      # The same build the development workflow runs.
+      # The same build the development workflow runs, and before anything is published: a tree that
+      # does not compile, or whose tests fail, puts nothing out at all.
       - name: Build
         run: ./gradlew build --stacktrace
 
-      - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag="${GITHUB_REF_NAME}"
-          title="Background Utilities ${tag}"
-
-          jars=$(ls build/libs/*.jar 2>/dev/null | wc -l)
-          if [ "${jars}" -eq 0 ]; then
-            echo "::error::the build produced no jar in build/libs"
-            exit 1
-          fi
-
-          # Re-running a tag's workflow updates that release rather than failing on it.
-          if gh release view "${tag}" >/dev/null 2>&1; then
-            gh release edit "${tag}" --title "${title}" --notes-file .github/release-notes.md
-            gh release upload "${tag}" build/libs/*.jar --clobber
-          else
-            gh release create "${tag}" --title "${title}" --notes-file .github/release-notes.md build/libs/*.jar
-          fi
-
-      # What changed in this version, for Modrinth's changelog: the commit subjects since the previous
-      # tag, which is what a changelog is. The release notes are deliberately not used for this — they
-      # describe the mod, not the release — and commit subjects here are written to be read as entries.
-      #
-      # The tagged commit is the release commit `releaseVersion` writes, whose subject is the version
-      # itself, and a range that ends at the tag includes it: inverted grep drops those subjects, so
-      # the changelog is the work and not the line that names what it is being released as.
+      # What changed in this version: the commit subjects since the previous tag, which is what a
+      # changelog is. The tagged commit is the release commit `releaseVersion` writes, whose subject
+      # is the version itself, and a range that ends at the tag includes it: inverted grep drops those
+      # subjects, so the changelog is the work and not the line that names what it is being released as.
       - name: Changelog for this version
         id: changelog
         run: |
-          previous="$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
+          previous="$(git describe --tags --abbrev=0 --match 'v*' "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
           {
             echo 'changelog<<CHANGELOG'
             if [ -n "${previous}" ]; then
@@ -98,6 +82,43 @@ jobs:
             fi
             echo 'CHANGELOG'
           } >> "${GITHUB_OUTPUT}"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          MOD_ID: ${{ steps.version.outputs.mod_id }}
+          CHANGELOG: ${{ steps.changelog.outputs.changelog }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          title="Background Utilities ${tag}"
+          # The jar this release is, named the way the build names it: backutils-<version>.jar. A
+          # glob over build/libs would attach whatever else the build happens to leave there.
+          jar="build/libs/${MOD_ID}-${VERSION}.jar"
+
+          if [ ! -f "${jar}" ]; then
+            echo "::error::the build produced no ${jar}"
+            ls -la build/libs || true
+            exit 1
+          fi
+
+          # The body: the notes held in the repository, then what changed in this version.
+          body="${RUNNER_TEMP}/release-body.md"
+          {
+            cat .github/release-notes.md
+            echo
+            echo '## What changed in this version'
+            echo
+            echo "${CHANGELOG}"
+          } > "${body}"
+
+          # Re-running a tag's workflow updates that release rather than failing on it.
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            gh release edit "${tag}" --title "${title}" --notes-file "${body}"
+            gh release upload "${tag}" "${jar}" --clobber
+          else
+            gh release create "${tag}" --title "${title}" --notes-file "${body}" "${jar}"
+          fi
 
       # The same release, on Modrinth, once the repository is told where to put it:
       #
@@ -120,7 +141,10 @@ jobs:
           modrinth-token: ${{ env.MODRINTH_TOKEN }}
           modrinth-name: Background Utilities ${{ github.ref_name }}
           modrinth-version: ${{ steps.version.outputs.version }}
-          modrinth-version-type: alpha
+          # Modrinth's three types are release, beta and alpha, and this project publishes releases:
+          # an alpha is hidden by the version page's default filter, which is not what a tagged
+          # release of the mod is.
+          modrinth-version-type: release
           modrinth-environment: client | server
           modrinth-changelog: ${{ steps.changelog.outputs.changelog }}
           modrinth-loaders: neoforge
