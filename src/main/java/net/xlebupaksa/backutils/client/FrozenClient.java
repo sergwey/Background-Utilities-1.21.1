@@ -1,12 +1,15 @@
 package net.xlebupaksa.backutils.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 
 /**
@@ -57,20 +60,51 @@ public final class FrozenClient {
         player.resetFallDistance();
         if (!(player instanceof LocalPlayer local)) return;
 
-        // The keys: a held player has nothing to walk with. Clearing the input rather than only
-        // the speed keeps a client walking on a stale attribute from moving at all.
-        local.input.leftImpulse = 0.0F;
-        local.input.forwardImpulse = 0.0F;
-        local.input.jumping = false;
-        local.input.shiftKeyDown = false;
         local.setSprinting(false);
 
         // The facing: put back every tick, so a mouse that turned it is undone before the next
-        // tick is sent to the server and the player is not reported as looking elsewhere.
+        // tick is sent to the server and the player is not reported as looking elsewhere. The
+        // previous-tick angles are written too: the camera interpolates between them, and a mouse
+        // that turned the player for a frame would otherwise be visible in that interpolation.
         local.setYRot(pinnedYaw);
         local.setXRot(pinnedPitch);
+        local.yRotO = pinnedYaw;
+        local.xRotO = pinnedPitch;
         local.setYHeadRot(pinnedYaw);
         local.setYBodyRot(pinnedYaw);
+    }
+
+    /**
+     * Clears the movement input before the tick uses it.
+     *
+     * <p>This is the half that actually stops the client walking: the impulses are rebuilt from
+     * the keys every tick (KeyboardInput.tick) and only then turned into movement, so clearing
+     * them after the tick has run, as the tick handler above used to, changed nothing — the next
+     * tick made them again. The event runs right after the keys have been read and before
+     * anything moves on them.
+     */
+    @SubscribeEvent
+    @SuppressWarnings("unused") // called by the event bus
+    public static void onMovementInput(MovementInputUpdateEvent event) {
+        if (!held) return;
+        Input input = event.getInput();
+        input.leftImpulse = 0.0F;
+        input.forwardImpulse = 0.0F;
+        input.jumping = false;
+        input.shiftKeyDown = false;
+    }
+
+    /**
+     * Stops the hit and use keys from swinging an arm. The server refuses the action anyway; this
+     * is what makes the hold look like a hold rather than like a player hitting nothing.
+     */
+    @SubscribeEvent
+    @SuppressWarnings("unused") // called by the event bus
+    public static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
+        if (!held) return;
+        if (!event.isAttack() && !event.isUseItem()) return;
+        event.setSwingHand(false);
+        event.setCanceled(true);
     }
 
     /**
