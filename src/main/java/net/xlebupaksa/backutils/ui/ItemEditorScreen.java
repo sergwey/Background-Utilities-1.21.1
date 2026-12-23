@@ -539,6 +539,7 @@ public final class ItemEditorScreen extends ScaledScreen {
         name.layout(l -> l.flex(1).height(LINE_HEIGHT));
         // Typing is the one change nothing else announces, so the field's own word that what it holds has
         // changed is what keeps a step of it — one per character, like the field's own history.
+        name.textFieldStyle(s -> s.placeholder(Component.empty()));
         name.setTextResponder(value -> record());
 
         UIElement nameRow = new UIElement();
@@ -555,7 +556,8 @@ public final class ItemEditorScreen extends ScaledScreen {
         // found, which left the tail of a line with no way to be seen at all.
         lore.textAreaStyle(style -> style
                 .viewMode(ScrollerMode.BOTH)
-                .horizontalScrollDisplay(ScrollDisplay.ALWAYS));
+                .horizontalScrollDisplay(ScrollDisplay.ALWAYS)
+                .placeholder(Component.empty()));
         lore.setLinesResponder(lines -> record());
 
         UIElement loreRow = new UIElement();
@@ -611,7 +613,7 @@ public final class ItemEditorScreen extends ScaledScreen {
                 .flexDirection(FlexDirection.ROW)
                 .alignItems(AlignItems.FLEX_START));
         symbolToggle = symbolButton();
-        symbolRow.addChildren(symbolSpacer, symbolToggle);
+        symbolRow.addChildren(styles, symbolSpacer, symbolToggle);
 
         // The editor's own shape below the fields: a column of the picker's own width at the panel's right
         // edge, holding the picker, with the row of formatting buttons ending against its left edge and
@@ -641,10 +643,10 @@ public final class ItemEditorScreen extends ScaledScreen {
 
         Button advancedButton = new Button();
         text(advancedButton.text, "backutils.item_editor.button.advanced", 9f);
-        advancedButton.layout(l -> l.widthPercent(100).height(LINE_HEIGHT));
+        advancedButton.layout(l -> l.width(120).height(LINE_HEIGHT));
         advancedButton.setOnClick(e -> ItemAdvancedScreen.open(this, advanced));
 
-        left.addChildren(styles, namePreview, lorePreview, advancedButton);
+        left.addChildren(namePreview, lorePreview, advancedButton);
 
         columns.addChildren(left, pickerColumn());
 
@@ -681,10 +683,12 @@ public final class ItemEditorScreen extends ScaledScreen {
      */
     private UIElement styleRow() {
         UIElement row = new UIElement();
-        row.layout(l -> l.widthPercent(100)
+        // Its own width, not the column's: the buttons sit in the row under the lore field beside the
+        // symbol button, where the text they format is typed, instead of a detached strip above the
+        // preview.
+        row.layout(l -> l.height(LINE_HEIGHT)
                 .flexDirection(FlexDirection.ROW)
                 .alignItems(AlignItems.FLEX_START)
-                .justifyContent(AlignContent.FLEX_END)
                 .gapAll(2));
 
         row.addChildren(
@@ -1519,7 +1523,7 @@ public final class ItemEditorScreen extends ScaledScreen {
         // Clipped to the frame, which is also what keeps the icon inside it: an item's model is larger than the
         // sixteen pixels it is given room for, and a panel that has been scrolled must not have a model drawn
         // over whatever took its place.
-        graphics.enableScissor(left, top, right, bottom);
+        canvasScissor(graphics, left, top, right, bottom);
         graphics.fill(left, top, right, bottom, PREVIEW_BG);
         graphics.fill(left, top, right, top + 1, PREVIEW_EDGE);
         graphics.fill(left, bottom - 1, right, bottom, PREVIEW_EDGE);
@@ -1650,7 +1654,7 @@ public final class ItemEditorScreen extends ScaledScreen {
         // Clipped to the room it was given, the way a widget would be: the panel scrolls, and a preview
         // that has been scrolled out of the way must not be drawn over whatever took its place. The clip
         // starts at the box rather than the text, so the icon drawn beside it is inside it too.
-        graphics.enableScissor(box, top, box + inner + PREVIEW_INDENT, bottom);
+        canvasScissor(graphics, box, top, box + inner + PREVIEW_INDENT, bottom);
         int y = top;
         for (int index = 0; index < rows.size() && y + lineHeight <= bottom; index++) {
             for (Wrapped line : rows.get(index)) {
@@ -2324,6 +2328,6 @@ public boolean charTyped(char character, int modifiers) {
         } finally {
             LiteralDrawing.end();
         }
-        drawPreviews(graphics);
+        drawInCanvas(graphics, () -> drawPreviews(graphics));
     }
 }

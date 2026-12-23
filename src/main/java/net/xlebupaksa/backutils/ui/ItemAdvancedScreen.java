@@ -503,9 +503,9 @@ public class ItemAdvancedScreen extends ScaledScreen {
             for (UIElement element = event.target; element != null; element = element.getParent()) {
                 if (element == toggle) return;
             }
-            // Only the folder arrow collapses a group. Clicking the checkbox or the help icon must
-            // not also fold the group away under the pointer.
-            if (event.target != folderIcon) return;
+            // The whole heading folds the group - the arrow, the title and the empty part of the
+            // line alike, which is how every ldlib2 group behaves; the checkbox answers for itself,
+            // so ticking it does not also fold the group away under the pointer.
             super.onLineContainerClick(event);
         }
     }

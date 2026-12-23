@@ -98,8 +98,8 @@ public final class BackUtilsAdminScreen extends ScaledScreen {
     /** The header row's height: three lines of hovered-entry details, the tallest thing in it. */
     private static final int HEADER_HEIGHT = LINE_STEP * 3;
     /** The options column takes this share of the window width, never less than the floor. */
-    private static final float OPTIONS_WIDTH_SHARE = 0.30F;
-    private static final int OPTIONS_MIN_WIDTH = 170;
+    private static final float OPTIONS_WIDTH_SHARE = 0.33F;
+    private static final int OPTIONS_MIN_WIDTH = 200;
 
     private static BackUtilsAdminScreen instance;
 
@@ -1070,7 +1070,9 @@ public final class BackUtilsAdminScreen extends ScaledScreen {
         int columnWidth = form
                 ? contentWidth
                 : Math.max(80, contentWidth - optionsWidth - GAP);
-        int headerHeight = form ? TITLE_ROW_HEIGHT : HEADER_HEIGHT;
+        // One header height for every tab: the tab strip must not jump when the log gives way to
+        // a form tab (it used to move up 32 px, from 30 to 14).
+        int headerHeight = HEADER_HEIGHT;
 
         this.listWidth = Math.max(80, contentWidth - optionsWidth - GAP);
         int listHeight = Math.max(30, contentHeight - HEADER_HEIGHT
@@ -1095,7 +1097,7 @@ public final class BackUtilsAdminScreen extends ScaledScreen {
         built.details.layout(l -> l.flex(1).height(form ? 0 : HEADER_HEIGHT)
                 .flexDirection(FlexDirection.COLUMN));
         built.logFilter.setVisible(!form);
-        built.logFilter.layout(l -> l.width(form ? 0 : 120).height(14));
+        built.logFilter.layout(l -> l.width(form ? 0 : 90).height(14));
 
         int tabHeight = Math.max(40, contentHeight - headerHeight - INNER_GAP);
         built.tabView.layout(l -> l.width(columnWidth).height(tabHeight));

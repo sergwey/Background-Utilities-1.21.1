@@ -303,11 +303,11 @@ public final class EffectToolScreen extends ScaledScreen {
             instance.refreshStatus();
         });
 
-        UIElement scaleRow = tripletRow(built, "backutils.effect_tool.label.scale", built.scale);
+        UIElement scaleRow = tripletRow(built, "backutils.effect_tool.label.scale", built.scale, null);
         UIElement rotationRow = tripletRow(built, "backutils.effect_tool.label.rotation",
-                built.rotation);
+                built.rotation, "backutils.effect_tool.tip.rotation");
         UIElement offsetRow = tripletRow(built, "backutils.effect_tool.label.offset",
-                built.offset);
+                built.offset, "backutils.effect_tool.tip.offset");
 
         UIElement renderDistanceRow;
 
@@ -370,7 +370,8 @@ public final class EffectToolScreen extends ScaledScreen {
         writeRenderDistance(built, EffectToolConfig.UNLIMITED_RENDER_DISTANCE);
 
         renderDistanceRow = controlRow(built, "backutils.effect_tool.label.render_distance",
-                built.renderDistance, built.renderDistanceValue);
+                built.renderDistance, built.renderDistanceValue,
+                "backutils.effect_tool.tip.render_distance");
 
         built.status = new Label();
         built.status.setText("", false);
@@ -403,12 +404,14 @@ public final class EffectToolScreen extends ScaledScreen {
                 labelled(built, "backutils.effect_tool.label.mode", built.mode),
                 labelled(built, "backutils.effect_tool.label.auto_rotate", built.autoRotate),
                 switchRow(built, "backutils.effect_tool.label.lifetime", built.lifetime,
-                        built.infinite),
-                switchRow(built, "backutils.effect_tool.label.distance", built.distance, built.reach),
+                        built.infinite, "backutils.effect_tool.tip.lifetime"),
+                switchRow(built, "backutils.effect_tool.label.distance", built.distance, built.reach,
+                        "backutils.effect_tool.tip.distance"),
                 pairRow(built, "backutils.effect_tool.label.path", built.path, built.effects),
                 scaleRow, rotationRow, offsetRow,
                 labelled(built, "backutils.effect_tool.label.force_death", built.forceDeath),
-                labelled(built, "backutils.effect_tool.label.delay", built.delay),
+                labelled(built, "backutils.effect_tool.label.delay", built.delay,
+                        "backutils.effect_tool.tip.delay"),
                 renderDistanceRow,
                 built.status, buttons);
 
@@ -434,6 +437,8 @@ public final class EffectToolScreen extends ScaledScreen {
     private static TextField field(int width) {
         TextField field = new TextField();
         field.setText("", false);
+        // Blank rather than the library's "Empty": an effect path not chosen yet is not a value.
+        field.textFieldStyle(s -> s.placeholder(Component.empty()));
         if (width > 0) {
             field.layout(l -> l.width(width).height(14));
         } else {
@@ -502,6 +507,10 @@ public final class EffectToolScreen extends ScaledScreen {
         return controlRow(built, key, control, new UIElement().layout(l -> l.flex(1)));
     }
 
+    private static UIElement labelled(Built built, String key, UIElement control, String tipKey) {
+        return controlRow(built, key, control, new UIElement().layout(l -> l.flex(1)), tipKey);
+    }
+
     /** {@return a row whose control is followed by a second control}, used by the path box */
     private static UIElement pairRow(Built built, String key, UIElement control,
                                      UIElement trailing) {
@@ -522,8 +531,16 @@ public final class EffectToolScreen extends ScaledScreen {
      * which controls are showing, so the switches stand in one column in every combination, and a
      * caption is never the thing a switch is next to.
      */
-    private static UIElement switchRow(Built built, String key, TextField box, Toggle toggle) {
-        return controlRow(built, key, holding(box, SWITCH_BOX_WIDTH), holding(toggle, SWITCH_WIDTH));
+    private static UIElement switchRow(Built built, String key, TextField box, Toggle toggle,
+                                       String tipKey) {
+        // The switch is pushed to the right edge of the row: it is a column of its own, the same
+        // one the other rows' last control stands in, rather than whatever the caption's length
+        // happened to leave.
+        UIElement trailing = new UIElement();
+        trailing.layout(l -> l.flex(1).height(ROW).flexDirection(FlexDirection.ROW)
+                .alignItems(AlignItems.CENTER).justifyContent(AlignContent.FLEX_END));
+        trailing.addChild(holding(toggle, SWITCH_WIDTH));
+        return controlRow(built, key, holding(box, SWITCH_BOX_WIDTH), trailing, tipKey);
     }
 
     /** {@return a fixed-width cell around a control}, so a row's columns do not move with it */
@@ -535,7 +552,7 @@ public final class EffectToolScreen extends ScaledScreen {
     }
 
     /** {@return the three boxes of a scale, a rotation or an offset} */
-    private static UIElement tripletRow(Built built, String key, TextField[] boxes) {
+    private static UIElement tripletRow(Built built, String key, TextField[] boxes, String tipKey) {
         UIElement row = new UIElement();
         row.layout(l -> l.widthPercent(100).height(ROW)
                 .flexDirection(FlexDirection.ROW).alignItems(AlignItems.CENTER).gapAll(2));
@@ -543,8 +560,9 @@ public final class EffectToolScreen extends ScaledScreen {
         Label label = new Label();
         translated(built, label, key);
         label.textStyle(t -> t.fontSize(9f).textColor(PLAIN).textShadow(false)
-                .textAlignVertical(Vertical.CENTER).adaptiveWidth(true));
+                .textAlignVertical(Vertical.CENTER).adaptiveWidth(false));
         label.layout(l -> l.width(LABEL_WIDTH).height(ROW));
+        if (tipKey != null) label.style(s -> s.tooltips(Component.translatable(tipKey)));
         row.addChild(label);
 
         String[] axes = {"x", "y", "z"};
@@ -571,11 +589,20 @@ public final class EffectToolScreen extends ScaledScreen {
     /** {@return one row of a caption, a control and whatever follows it} */
     private static UIElement controlRow(Built built, String key, UIElement control,
                                         UIElement trailing) {
+        return controlRow(built, key, control, trailing, null);
+    }
+
+    private static UIElement controlRow(Built built, String key, UIElement control,
+                                        UIElement trailing, String tipKey) {
         Label label = new Label();
         translated(built, label, key);
+        // Fixed width rather than the width of the text: a caption that grows pushes the controls
+        // of its row out of the column the other rows keep (the toggles stood in two different
+        // places). The ranges that used to lengthen the captions are in their tooltips now.
         label.textStyle(t -> t.fontSize(9f).textColor(PLAIN).textShadow(false)
-                .textAlignVertical(Vertical.CENTER).adaptiveWidth(true));
+                .textAlignVertical(Vertical.CENTER).adaptiveWidth(false));
         label.layout(l -> l.width(LABEL_WIDTH).height(ROW));
+        if (tipKey != null) label.style(s -> s.tooltips(Component.translatable(tipKey)));
 
         UIElement row = new UIElement();
         row.layout(l -> l.widthPercent(100).height(ROW)

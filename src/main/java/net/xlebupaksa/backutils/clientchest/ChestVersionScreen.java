@@ -56,16 +56,18 @@ public final class ChestVersionScreen extends ScaledScreen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         // The base class draws the background itself; drawing it here as well darkened the screen twice.
-        int centre = this.width / 2;
-        int line = this.height / 2 - 40;
-        graphics.drawCenteredString(this.font,
-                Component.translatable("backutils.client_chest.version.heading", this.page + 1),
-                centre, line, 0xFFFFFF);
-        for (Component paragraph : this.explanation == null
-                ? java.util.List.<Component>of() : this.explanation) {
-            graphics.drawCenteredString(this.font, paragraph, centre, line + 20, 0xA0A0A0);
-            line += 12;
-        }
+        drawInCanvas(graphics, () -> {
+            int centre = this.width / 2;
+            int line = this.height / 2 - 40;
+            graphics.drawCenteredString(this.font,
+                    Component.translatable("backutils.client_chest.version.heading", this.page + 1),
+                    centre, line, 0xFFFFFF);
+            for (Component paragraph : this.explanation == null
+                    ? java.util.List.<Component>of() : this.explanation) {
+                graphics.drawCenteredString(this.font, paragraph, centre, line + 20, 0xA0A0A0);
+                line += 12;
+            }
+        });
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 

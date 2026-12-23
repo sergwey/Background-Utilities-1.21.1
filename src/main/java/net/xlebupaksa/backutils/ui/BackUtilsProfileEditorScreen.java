@@ -144,6 +144,7 @@ public final class BackUtilsProfileEditorScreen extends ScaledScreen {
         Toggle strikeToggle;
         ColorSelector picker;
         Label colourValue;
+        Button colourNone;
         /** One row, two possible contents: a chat profile's sound, or a name's text. */
         UIElement extraRow;
         Label extraLabel;
@@ -328,6 +329,7 @@ public final class BackUtilsProfileEditorScreen extends ScaledScreen {
         none.setOnClick(e -> {
             if (instance != null) instance.clearColour();
         });
+        built.colourNone = none;
 
         UIElement colourControls = new UIElement();
         colourControls.layout(l -> l.width(PICKER).height(ROW)
@@ -796,9 +798,12 @@ public final class BackUtilsProfileEditorScreen extends ScaledScreen {
 
     private void updateColourLabel() {
         if (built.colourValue == null) return;
-        built.colourValue.setText(colour.isBlank()
-                ? Text.of("backutils.editor.value.none")
-                : colour, false);
+        // Nothing to clear and nothing to show: the row stays empty instead of a "None" button
+        // beside the word "none". Once a colour is picked the hex value appears and the button
+        // that removes it comes back.
+        boolean none = colour.isBlank();
+        built.colourValue.setText(none ? "" : colour, false);
+        if (built.colourNone != null) setShown(built.colourNone, !none);
     }
 
     /**
@@ -913,6 +918,10 @@ public final class BackUtilsProfileEditorScreen extends ScaledScreen {
                 .replace(ProfileMarkup.MESSAGE, Text.of("backutils.editor.preview.sample_message"));
     }
 
+    /** True once Save was pressed: a fresh profile has no name yet, and the red "give it a name"
+     * from the first frame reads as an error already made. */
+    private boolean saveAttempted;
+
     private void refreshStatus() {
         if (built.status == null || built.nameField == null) return;
 
@@ -923,8 +932,13 @@ public final class BackUtilsProfileEditorScreen extends ScaledScreen {
         markPreviewStale();
 
         String problem = localProblem();
-        if (problem != null) {
+        if (problem != null && !(blankNameNotYetSaved())) {
             setStatus(problem, WARNING);
+            return;
+        }
+        if (problem != null) {
+            // Nameless and not yet saved: say nothing rather than shout.
+            setStatus("", MUTED);
             return;
         }
         if (editing != null && !currentNewName().equals(editing.name())) {
@@ -943,6 +957,11 @@ public final class BackUtilsProfileEditorScreen extends ScaledScreen {
         ProfileMarkup.Result format = currentFormat();
         if (!format.ok() || format.value().equals(typed)) return null;
         return Text.of("backutils.editor.status.stored_as", format.value());
+    }
+
+    /** A name that is only empty: the one problem that is not a mistake until Save is pressed. */
+    private boolean blankNameNotYetSaved() {
+        return !saveAttempted && currentNewName().isBlank();
     }
 
     private String localProblem() {
@@ -989,6 +1008,7 @@ public final class BackUtilsProfileEditorScreen extends ScaledScreen {
 
     private void save() {
         if (sent) return;
+        saveAttempted = true;
 
         String problem = localProblem();
         if (problem != null) {
@@ -1204,8 +1224,10 @@ public final class BackUtilsProfileEditorScreen extends ScaledScreen {
             LiteralDrawing.end();
         }
 
-        drawPreview(graphics);
-        drawDocsLink(graphics, mouseX, mouseY);
+        drawInCanvas(graphics, () -> {
+            drawPreview(graphics);
+            drawDocsLink(graphics, Math.round(mouseX / uiScale()), Math.round(mouseY / uiScale()));
+        });
     }
 
     private void drawPreview(GuiGraphics graphics) {

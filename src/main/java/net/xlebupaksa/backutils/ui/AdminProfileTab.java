@@ -405,11 +405,11 @@ public final class AdminProfileTab {
             scope.setText(scopeValue, false);
             return;
         }
-        int count = AdminProfileCache.profiles().size();
-        String countText = count == 0
-                ? Text.of("backutils.profiles.no.profiles")
-                : Text.of(count == 1 ? "backutils.profiles.profile.count"
-                        : "backutils.profiles.profile.count.plural", count);
+        // The default entry is listed too (see rebuildProfiles): a "no profiles" line under a list
+        // that shows one profile is a contradiction.
+        int count = AdminProfileCache.profiles().size() + 1;
+        String countText = Text.of(count == 1 ? "backutils.profiles.profile.count"
+                : "backutils.profiles.profile.count.plural", count);
         // A fixed panel sits under a header that already names the player, so the name is not
         // repeated here: that is the duplicate the opening player's header used to show twice.
         scopeValue = fixedTarget.isEmpty() ? player + "  -  " + countText : countText;
@@ -555,10 +555,19 @@ public final class AdminProfileTab {
         name.layout(l -> l.height(PLAYER_ROW_HEIGHT));
 
         Label detail = new Label();
-        detail.setText(Text.of("backutils.profiles.player.detail",
-                Text.of(entry.online()
-                        ? "backutils.profiles.online" : "backutils.profiles.offline"),
-                entry.chatCount(), entry.nameCount()), false);
+        // The state, then only the counts that are not zero: "online - 0 chat, 0 name" spends a
+        // third of the row saying nothing on a player with no profiles.
+        StringBuilder detailLine = new StringBuilder("  ").append(Text.of(entry.online()
+                ? "backutils.profiles.online" : "backutils.profiles.offline"));
+        if (entry.chatCount() > 0) {
+            detailLine.append("  -  ")
+                    .append(Text.of("backutils.profiles.player.chat_count", entry.chatCount()));
+        }
+        if (entry.nameCount() > 0) {
+            detailLine.append("  -  ")
+                    .append(Text.of("backutils.profiles.player.name_count", entry.nameCount()));
+        }
+        detail.setText(detailLine.toString(), false);
         detail.textStyle(t -> t.fontSize(9f).textColor(MUTED).textShadow(false)
                 .textAlignVertical(Vertical.CENTER).adaptiveWidth(true));
         detail.layout(l -> l.height(PLAYER_ROW_HEIGHT));
@@ -590,6 +599,9 @@ public final class AdminProfileTab {
                 .flexDirection(FlexDirection.ROW).alignItems(AlignItems.CENTER).gapAll(4));
 
         Button use = rowButton(Text.of("backutils.profiles.use"), 40, () -> use(row));
+        // A profile that is already in use has nothing to switch to: shown, but not pressable.
+        use.setActive(!row.active());
+        if (row.active()) use.textStyle(t -> t.textColor(MUTED));   // shown as spent, not just inert
         Button edit = rowButton(Text.of("backutils.profiles.edit"), 46, () -> edit(row));
         Button delete = rowButton(Text.of("backutils.profiles.del"), 46,
                 () -> delete(row, isDefault));
