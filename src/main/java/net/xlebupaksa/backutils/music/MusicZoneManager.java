@@ -5,6 +5,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import net.xlebupaksa.backutils.BackUtils;
+import net.xlebupaksa.backutils.Diag;
 import net.xlebupaksa.backutils.compat.SableSubLevels;
 import net.xlebupaksa.backutils.data.MusicZone;
 import net.xlebupaksa.backutils.data.MusicZoneData;
@@ -61,11 +62,15 @@ public final class MusicZoneManager {
             for (MusicZone zone : live) {
                 if (isNow.contains(zone.id()) && !was.contains(zone.id())) {
                     ZoneMusicNetwork.sendPlay(player, zone);
+                    Diag.log("zone music: server sent play zone={} sound={} to {}",
+                            zone.id(), zone.sound(), player.getName().getString());
                 }
             }
             for (Long zoneId : was) {
                 if (!isNow.contains(zoneId)) {
                     ZoneMusicNetwork.sendStop(player, zoneId);
+                    Diag.log("zone music: server sent stop zone={} to {}",
+                            zoneId, player.getName().getString());
                 }
             }
 

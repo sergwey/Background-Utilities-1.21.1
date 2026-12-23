@@ -11,6 +11,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.xlebupaksa.backutils.BackUtils;
+import net.xlebupaksa.backutils.Diag;
 import net.xlebupaksa.backutils.compat.SableSubLevels;
 import net.xlebupaksa.backutils.data.EffectPlacement;
 import net.xlebupaksa.backutils.item.EffectAttachment;
@@ -436,6 +437,7 @@ public final class PlacedEffects {
 
         Entry entry = new Entry(id, where, attachment, payload.targetEntityId());
         ENTRIES.put(entry.id(), entry);
+        Diag.log("effect: placed id={} anchor={} target={}", entry.id(), where, payload.targetEntityId());
         // Started here rather than left to the poll, because the answer to an operator using the tool
         // is the effect appearing and not appearing a tick later — except while the game is loading
         // resources, where the poll is the only safe place to start from: an effect built in that
@@ -456,7 +458,10 @@ public final class PlacedEffects {
      */
     public static void remove(long effectId) {
         Entry gone = ENTRIES.remove(effectId);
-        if (gone != null) PhotonFx.destroy(gone.runtime);
+        if (gone != null) {
+            PhotonFx.destroy(gone.runtime);
+            Diag.log("effect: removed id={}", effectId);
+        }
     }
 
     /** {@return every effect this client is drawing or waiting for}, for the boxes and the tool */

@@ -13,6 +13,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.xlebupaksa.backutils.BackUtils;
+import net.xlebupaksa.backutils.Diag;
 import net.xlebupaksa.backutils.network.ZoneMusicPayload;
 
 import java.util.HashMap;
@@ -74,12 +75,16 @@ public final class ZoneMusicPlayer {
             // Already playing this zone: retune rather than restart, so an edited zone does not
             // stutter.
             existing.retarget(payload.volume(), payload.pitch(), ZoneMusicPayload.Fade.IN_TICKS);
+            Diag.log("zone music: retune zone={} sound={} vol={} pitch={}", payload.zoneId(),
+                    payload.sound(), payload.volume(), payload.pitch());
             return;
         }
 
         Loop loop = new Loop(location, sourceByName(payload.source()));
         loop.retarget(payload.volume(), payload.pitch(), ZoneMusicPayload.Fade.IN_TICKS);
         ACTIVE.put(payload.zoneId(), loop);
+        Diag.log("zone music: play zone={} sound={} vol={} pitch={}", payload.zoneId(),
+                payload.sound(), payload.volume(), payload.pitch());
 
         // play() registers the tickable instance and starts the fade from silence.
         minecraft.getSoundManager().play(loop);
@@ -87,7 +92,10 @@ public final class ZoneMusicPlayer {
 
     private static void stop(long zoneId, int fadeOutTicks) {
         Loop loop = ACTIVE.remove(zoneId);
-        if (loop != null) loop.fadeOut(fadeOutTicks);
+        if (loop != null) {
+            loop.fadeOut(fadeOutTicks);
+            Diag.log("zone music: stop zone={}", zoneId);
+        }
     }
 
     /** Silences everything. Called on disconnect, where the held loops are gone anyway. */
@@ -115,6 +123,7 @@ public final class ZoneMusicPlayer {
     }
 
     private static void report(String sound, String problem) {
+        Diag.log("zone music: refused {} - {}", sound, problem);
         if (!REPORTED.add(sound)) return;
         var player = Minecraft.getInstance().player;
         if (player == null) return;
