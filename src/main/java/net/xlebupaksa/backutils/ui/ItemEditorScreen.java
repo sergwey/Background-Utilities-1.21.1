@@ -139,7 +139,7 @@ import java.util.function.Supplier;
  * no lines, so the item is read through {@link #itemLore} and not off the field.
  */
 @OnlyIn(Dist.CLIENT)
-public final class ItemEditorScreen extends Screen {
+public final class ItemEditorScreen extends ScaledScreen {
 
     private static final int PANEL_BG = 0xF0101016;
     private static final int PAD = 10;
@@ -471,6 +471,7 @@ public final class ItemEditorScreen extends Screen {
 
     @Override
     public void init() {
+        clampCanvas();
         // The editor takes the whole window rather than a panel in the middle of it: the preview and the
         // lore are both text that wants width, and a field a third of the screen wide is one an operator
         // scrolls sideways to read.
@@ -2109,7 +2110,7 @@ public final class ItemEditorScreen extends Screen {
 
     @Override
 public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return literalInput(() -> handleClick(mouseX, mouseY, button));
+        return literalInput(() -> handleClick(mouseX / uiScale(), mouseY / uiScale(), button));
     }
 
     /**
@@ -2142,17 +2143,17 @@ public boolean mouseClicked(double mouseX, double mouseY, int button) {
         // the space it is given, so a click on it has to be taken before anything underneath can claim it.
         if (inside(picker, mouseX, mouseY)) {
             picking = true;
-            return super.mouseClicked(mouseX, mouseY, button);
+            return screenMouseClicked(mouseX, mouseY, button);
         }
         // Clicking back into the name field gives the selection back to it.
         if (inside(name, mouseX, mouseY)) {
             mark = null;
             marked = null;
-            return super.mouseClicked(mouseX, mouseY, button);
+            return screenMouseClicked(mouseX, mouseY, button);
         }
 
         Spot spot = spot(mouseX, mouseY);
-        if (spot == null) return super.mouseClicked(mouseX, mouseY, button);
+        if (spot == null) return screenMouseClicked(mouseX, mouseY, button);
 
         dragging = true;
         anchor = spot;
@@ -2181,7 +2182,7 @@ public boolean mouseClicked(double mouseX, double mouseY, int button) {
 
     @Override
 public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        return literalInput(() -> handleDrag(mouseX, mouseY, button, dragX, dragY));
+        return literalInput(() -> handleDrag(mouseX / uiScale(), mouseY / uiScale(), button, dragX / uiScale(), dragY / uiScale()));
     }
 
     /** The body of {@link #mouseDragged}, run with the library measuring what it draws. */
@@ -2194,12 +2195,12 @@ public boolean mouseDragged(double mouseX, double mouseY, int button, double dra
             marked = mark == null ? null : shownOf(mark);
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return screenMouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
     @Override
 public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        return literalInput(() -> handleRelease(mouseX, mouseY, button));
+        return literalInput(() -> handleRelease(mouseX / uiScale(), mouseY / uiScale(), button));
     }
 
     /** The body of {@link #mouseReleased}, run with the library measuring what it draws. */
@@ -2213,12 +2214,12 @@ public boolean mouseReleased(double mouseX, double mouseY, int button) {
             picking = false;
             colour();
         }
-        return menu || super.mouseReleased(mouseX, mouseY, button);
+        return menu || screenMouseReleased(mouseX, mouseY, button);
     }
 
     @Override
 public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        return literalInput(() -> handleScroll(mouseX, mouseY, scrollX, scrollY));
+        return literalInput(() -> handleScroll(mouseX / uiScale(), mouseY / uiScale(), scrollX, scrollY));
     }
 
     /** The body of {@link #mouseScrolled}, run with the library measuring what it draws. */
@@ -2227,7 +2228,7 @@ public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, doubl
         if (menuOpen() && symbols.mouseScrolled(mouseX, mouseY, scrollX, scrollY)) {
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return screenMouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
