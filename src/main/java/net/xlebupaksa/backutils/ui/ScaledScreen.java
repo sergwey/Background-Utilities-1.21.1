@@ -74,7 +74,10 @@ public abstract class ScaledScreen extends Screen {
         }
         graphics.pose().pushPose();
         graphics.pose().scale(uiScale, uiScale, 1.0F);
-        super.render(graphics, Math.round(mouseX / uiScale), Math.round(mouseY / uiScale), partialTick);
+        // The mouse is passed as the window gave it, not in canvas pixels: ldlib2 maps it into the
+        // canvas itself, inverting the pose it is drawn with (GUIContext.refreshLocalMouse), so a
+        // pointer divided here would be divided a second time and land on the wrong element.
+        super.render(graphics, mouseX, mouseY, partialTick);
         graphics.pose().popPose();
     }
 
