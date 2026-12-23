@@ -30,8 +30,14 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
  */
 public final class ChestCreativeButton {
 
-    /** How far the button sits from the bottom of the screen. */
+    /** How far the button sits from the bottom of the screen when the corner is its own. */
     private static final int BOTTOM = 4;
+
+    /**
+     * How far from the bottom it sits beside an item-search mod's buttons: those end two pixels
+     * from the bottom edge, and the chest lines up with them rather than hovering a little higher.
+     */
+    private static final int SEARCH_MOD_BOTTOM = 2;
 
     /** How far from the left edge the corner is: where the button stands when nothing else is there. */
     private static final int CORNER = 4;
@@ -64,18 +70,18 @@ public final class ChestCreativeButton {
         if (!(event.getScreen() instanceof CreativeModeInventoryScreen screen)) return;
         // The bottom left of the screen rather than of the panel: the panel is centred, and the corner
         // is where a button that belongs to the player rather than to the menu belongs.
-        event.addListener(new ChestButton(left(), screen.height - BOTTOM - SIZE));
+        boolean searchMod = searchModInTheWay();
+        int left = searchMod ? CORNER + SEARCH_MOD_COLUMNS : CORNER;
+        int bottom = searchMod ? SEARCH_MOD_BOTTOM : BOTTOM;
+        event.addListener(new ChestButton(left, screen.height - bottom - SIZE));
     }
 
-    /**
-     * {@return the x the button is put at}: the corner itself, or beside the buttons of whichever
-     * item-search mod is installed and drawing there.
-     */
-    static int left() {
+    /** {@return true when an item-search mod is installed and keeps the bottom left corner busy} */
+    static boolean searchModInTheWay() {
         for (String id : SEARCH_MODS) {
-            if (ModList.get().isLoaded(id)) return CORNER + SEARCH_MOD_COLUMNS;
+            if (ModList.get().isLoaded(id)) return true;
         }
-        return CORNER;
+        return false;
     }
 
     /** A vanilla-looking button with an item in it, and the tooltip that says what the item is for. */
