@@ -17,7 +17,7 @@ import net.xlebupaksa.backutils.BackUtils;
  * would predict a fall of its own and be put back, every tick, until the operator let go. The message
  * is what lets the client agree.
  */
-public record FreezePayload(boolean held) implements CustomPacketPayload {
+public record FreezePayload(boolean held, float yaw, float pitch) implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<FreezePayload> TYPE =
             new CustomPacketPayload.Type<>(
@@ -26,6 +26,8 @@ public record FreezePayload(boolean held) implements CustomPacketPayload {
     public static final StreamCodec<RegistryFriendlyByteBuf, FreezePayload> STREAM_CODEC =
             StreamCodec.composite(
                     ByteBufCodecs.BOOL, FreezePayload::held,
+                    ByteBufCodecs.FLOAT, FreezePayload::yaw,
+                    ByteBufCodecs.FLOAT, FreezePayload::pitch,
                     FreezePayload::new
             );
 

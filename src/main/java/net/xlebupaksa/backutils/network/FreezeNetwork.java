@@ -41,9 +41,9 @@ public final class FreezeNetwork {
      * held all the same — the pin and the attributes are what hold them — with only their client's
      * prediction of the fall left unanswered.
      */
-    public static void send(ServerPlayer player, boolean held) {
+    public static void send(ServerPlayer player, boolean held, float yaw, float pitch) {
         if (!canReceive(player)) return;
-        PacketDistributor.sendToPlayer(player, new FreezePayload(held));
+        PacketDistributor.sendToPlayer(player, new FreezePayload(held, yaw, pitch));
     }
 
     /** {@return true when this player's client negotiated the freeze channel} */
@@ -57,6 +57,6 @@ public final class FreezeNetwork {
         // runs the body outright when it is already on that thread. Every other channel here reaches the
         // client's state the same way; registering this one for the network thread would have to bring the
         // hop back with it.
-        FrozenClient.held(payload.held());
+        FrozenClient.held(payload.held(), payload.yaw(), payload.pitch());
     }
 }

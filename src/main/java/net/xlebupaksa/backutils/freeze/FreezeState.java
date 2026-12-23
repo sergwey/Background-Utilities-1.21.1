@@ -62,8 +62,11 @@ public final class FreezeState {
     /** The players being held, by identity: an account is the thing that is suspended. */
     private static final Set<UUID> FROZEN = new HashSet<>();
 
+    /** Where a held player is kept: the spot and the facing they were at when held. */
+    private record Pin(Vec3 pos, float yaw, float pitch) {}
+
     /** Where each of them was standing when they were, so nothing they send can move them. */
-    private static final Map<UUID, Vec3> PINS = new HashMap<>();
+    private static final Map<UUID, Pin> PINS = new HashMap<>();
 
     /** {@return true when this player is being held} */
     public static boolean frozen(UUID player) {
@@ -79,9 +82,10 @@ public final class FreezeState {
      */
     public static void freeze(ServerPlayer player) {
         FROZEN.add(player.getUUID());
-        PINS.put(player.getUUID(), player.position());
+        Pin pin = new Pin(player.position(), player.getYRot(), player.getXRot());
+        PINS.put(player.getUUID(), pin);
         hold(player);
-        FreezeNetwork.send(player, true);
+        FreezeNetwork.send(player, true, pin.yaw(), pin.pitch());
     }
 
     /** Lets a player go, leaving them exactly where they were held, and also without a word to them. */
@@ -89,7 +93,7 @@ public final class FreezeState {
         FROZEN.remove(player.getUUID());
         PINS.remove(player.getUUID());
         release(player);
-        FreezeNetwork.send(player, false);
+        FreezeNetwork.send(player, false, 0.0F, 0.0F);
     }
 
     /**
@@ -106,18 +110,41 @@ public final class FreezeState {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (!FROZEN.contains(player.getUUID())) return;
 
-        Vec3 pinned = PINS.get(player.getUUID());
-        if (pinned == null) {
+        Pin pin = PINS.get(player.getUUID());
+        if (pin == null) {
             // Held by a session that has since restarted: the position they are in now is the only
             // honest one to keep them at, and it is better than releasing them on a silence.
-            PINS.put(player.getUUID(), player.position());
+            PINS.put(player.getUUID(), new Pin(player.position(), player.getYRot(), player.getXRot()));
             hold(player);
             return;
         }
 
         player.setDeltaMovement(Vec3.ZERO);
-        player.setPos(pinned.x, pinned.y, pinned.z);
+        player.setSprinting(false);
         player.resetFallDistance();
+
+        // The pin alone is not enough on its own: the movement packet the client sends every tick
+        // is applied after this and puts the position back to wherever the client has walked to,
+        // so the player keeps walking while the server thinks it is holding them. Putting the
+        // position back is only half of it — the client has to be told, and the facing goes with
+        // it: the camera turns on the mouse, and no attribute is involved in that at all.
+        boolean moved = player.position().distanceToSqr(pin.pos()) > 1.0E-6D
+                || player.getDeltaMovement().lengthSqr() > 1.0E-6D;
+        boolean turned = Math.abs(player.getYRot() - pin.yaw()) > 1.0E-3F
+                || Math.abs(player.getXRot() - pin.pitch()) > 1.0E-3F
+                || Math.abs(player.getYHeadRot() - pin.yaw()) > 1.0E-3F;
+        if (turned) {
+            player.setYRot(pin.yaw());
+            player.setXRot(pin.pitch());
+            player.setYHeadRot(pin.yaw());
+            player.setYBodyRot(pin.yaw());
+        }
+        if (moved || turned) {
+            player.setPos(pin.pos().x, pin.pos().y, pin.pos().z);
+            if (player.connection != null) {
+                player.connection.teleport(pin.pos().x, pin.pos().y, pin.pos().z, pin.yaw(), pin.pitch());
+            }
+        }
         // Asked for again every tick because a modifier can go missing without this class being told:
         // a death, a dimension change and a relog each hand the player a body whose attributes were
         // built from scratch. Checking is a lookup and putting it back is what makes the hold hold.
@@ -152,18 +179,22 @@ public final class FreezeState {
     private static void reapply(Player player) {
         if (!(player instanceof ServerPlayer server)) return;
         if (!FROZEN.contains(player.getUUID())) return;
-        PINS.put(player.getUUID(), player.position());
+        Pin pin = new Pin(player.position(), player.getYRot(), player.getXRot());
+        PINS.put(player.getUUID(), pin);
         hold(server);
         // Told again, because all three of these moments can hand the player a client that has never
         // heard of the hold: a relog is a new client outright, and the message is the only thing that
         // stops it predicting the fall of a player the server is not letting fall.
-        FreezeNetwork.send(server, true);
+        FreezeNetwork.send(server, true, pin.yaw(), pin.pitch());
     }
 
     /** Stops a player moving themselves, at the source they compute movement from. */
     private static void hold(ServerPlayer player) {
         stop(player.getAttribute(Attributes.MOVEMENT_SPEED));
         stop(player.getAttribute(Attributes.JUMP_STRENGTH));
+        // A player in creative flies on an attribute of its own, and walking on nothing would
+        // still leave them free to fly out of the hold.
+        stop(player.getAttribute(Attributes.FLYING_SPEED));
         player.setNoGravity(true);
     }
 
@@ -174,6 +205,7 @@ public final class FreezeState {
         // class made, and anything else that has added to these attributes since is not ours to undo.
         remove(player.getAttribute(Attributes.MOVEMENT_SPEED));
         remove(player.getAttribute(Attributes.JUMP_STRENGTH));
+        remove(player.getAttribute(Attributes.FLYING_SPEED));
     }
 
     private static void stop(AttributeInstance attribute) {
