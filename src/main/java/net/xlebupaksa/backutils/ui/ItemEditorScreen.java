@@ -278,7 +278,7 @@ public final class ItemEditorScreen extends ScaledScreen {
 
     private final UIElement root = new UIElement();
     private final UIElement panel = new UIElement();
-    private final TextField name = new TextField();
+    private final TextField name = new RawTextField();
 
     /**
      * What was selected in the name field, remembered from the last frame.
@@ -1723,27 +1723,10 @@ public final class ItemEditorScreen extends ScaledScreen {
      * <p>Only because that is not something the class does for itself when text arrives from somewhere
      * other than its own typing — see {@link #refreshFieldScrollers}.
      */
-    private static final class LoreArea extends TextArea {
+    private static final class LoreArea extends RawTextArea {
 
         void refreshScrollers() {
             updateScrollers();
-        }
-
-        /**
-         * Measure the room a bar needs against the characters the field draws.
-         *
-         * <p>The bar's range comes from how wide the text is, and that is one more measurement the library
-         * makes: taken with the markup parsed away it is short, and the end of a long line is the part the
-         * bar cannot reach.
-         */
-        @Override
-        protected void updateScrollers() {
-            LiteralDrawing.begin();
-            try {
-                super.updateScrollers();
-            } finally {
-                LiteralDrawing.end();
-            }
         }
     }
 

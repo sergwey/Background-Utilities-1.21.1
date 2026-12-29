@@ -283,7 +283,7 @@ public final class BackUtilsProfileEditorScreen extends ScaledScreen {
     private static void build(Built built) {
         built.title = text(Text.of("backutils.editor.title.new_profile"), PLAIN, 12f, LINE + 4);
 
-        built.nameField = new TextField();
+        built.nameField = new RawTextField();
         built.nameField.setText("", false);
         built.nameField.layout(l -> l.flex(1).height(14));
         built.nameField.textFieldStyle(s ->
@@ -361,7 +361,7 @@ public final class BackUtilsProfileEditorScreen extends ScaledScreen {
 
         // The text a displayed name is made of: {player} for the account name, or anything else, with
         // the colour and the switches around it.
-        built.innerField = new TextField();
+        built.innerField = new RawTextField();
         built.innerField.setText(ProfileMarkup.PLAYER, false);
         built.innerField.layout(l -> l.flex(1).height(14));
         built.innerField.textFieldStyle(s ->
@@ -372,7 +372,7 @@ public final class BackUtilsProfileEditorScreen extends ScaledScreen {
 
         // Only for an operator: the dropdown holds the palette vetted for players, which is no limit on
         // markup that can reach any sound id.
-        built.soundField = new TextField();
+        built.soundField = new RawTextField();
         built.soundField.setText("", false);
         built.soundField.layout(l -> l.width(SOUND_FIELD_WIDTH).height(14));
         built.soundField.textFieldStyle(s ->
@@ -423,7 +423,7 @@ public final class BackUtilsProfileEditorScreen extends ScaledScreen {
         instructionColumn.addChild(linkSpace);
         built.instructionsRow.addChild(instructionColumn);
 
-        built.advancedField = new TextField();
+        built.advancedField = new RawTextField();
         built.advancedField.setText("", false);
         built.advancedField.layout(l -> l.widthPercent(100).height(14));
         built.advancedField.textFieldStyle(s ->

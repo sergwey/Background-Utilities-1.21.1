@@ -236,7 +236,7 @@ public final class BackUtilsAdminScreen extends ScaledScreen {
         header.layout(l -> l.flexDirection(FlexDirection.ROW)
                 .alignItems(AlignItems.CENTER).gapAll(GAP));
 
-        built.logFilter = new TextField();
+        built.logFilter = new RawTextField();
         built.logFilter.setText("");
         built.logFilter.layout(l -> l.width(120).height(14));
         built.logFilter.textFieldStyle(s -> s.placeholder(
@@ -419,7 +419,7 @@ public final class BackUtilsAdminScreen extends ScaledScreen {
 
         // The filter does double duty: part of a name narrows the list, while a selector such as
         // @a[distance=..10] goes to the server, which resolves it with the administrator as source.
-        built.filterField = new TextField();
+        built.filterField = new RawTextField();
         built.filterField.setText("");
         built.filterField.layout(l -> l.widthPercent(100).height(14));
         built.filterField.textFieldStyle(s -> s.placeholder(

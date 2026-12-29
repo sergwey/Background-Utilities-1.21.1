@@ -149,7 +149,7 @@ public final class AdminProfileTab {
     private final Button back = new Button();
     private final Label scope = new Label();
     private final Button create = new Button();
-    private final TextField filter = new TextField();
+    private final TextField filter = new RawTextField();
     private final ScrollerView list = new ScrollerView();
     private final Label status = new Label();
 
