@@ -7,7 +7,6 @@
     "BlockItemMixin"
   ],
   "client": [
-    "EmberInlineCompatMixin",
     "HumanoidModelMixin",
     "ItemInHandLayerMixin",
     "PlayerRendererMixin",
