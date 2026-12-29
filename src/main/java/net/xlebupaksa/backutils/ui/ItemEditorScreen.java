@@ -292,7 +292,7 @@ public final class ItemEditorScreen extends ScaledScreen {
     private final LoreArea lore = new LoreArea();
 
     /** The library's colour picker, the same component the profile editor puts on screen. */
-    private final ColorSelector picker = new ColorSelector();
+    private final ColorSelector picker = new RawColorSelector();
 
     /** The space the name is drawn in, and the space the lore is drawn in underneath it. */
     private final UIElement namePreview = new UIElement();

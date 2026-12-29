@@ -303,7 +303,7 @@ public final class BackUtilsProfileEditorScreen extends ScaledScreen {
         left.layout(l -> l.width(PICKER).height(SIMPLE_BLOCK_HEIGHT)
                 .flexDirection(FlexDirection.COLUMN).gapAll(GAP));
 
-        built.picker = new ColorSelector();
+        built.picker = new RawColorSelector();
         built.picker.layout(l -> l.width(PICKER).height(PICKER + PICKER_EXTRA));
         // The picker arrives with a hex field, three RGB rows and an alpha bar under the colour square.
         // The alpha bar and the RGB rows go: there is no room for a full-height picker plus four more
