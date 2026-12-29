@@ -12,7 +12,8 @@
     "PlayerRendererMixin",
     "PlayerTabOverlayMixin",
     "SocialInteractionsPlayerListMixin",
-    "SocialInteractionsScreenMixin"
+    "SocialInteractionsScreenMixin",
+    "StringSplitterMarkupMixin"
   ],
   "injectors": {
     "defaultRequire": 1
