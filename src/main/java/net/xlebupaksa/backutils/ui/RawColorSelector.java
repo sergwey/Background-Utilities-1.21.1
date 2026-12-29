@@ -28,10 +28,18 @@ public class RawColorSelector extends ColorSelector {
     private float trackedSaturation;
     private float trackedBrightness;
     private float trackedAlpha = 1.0F;
+    /** Set while this selector is writing its own colour, so its own change is not read back. */
+    private boolean picking;
 
     public RawColorSelector() {
         super();
         remember();
+        // The library's hue slider (and the hex field) change its colour without going through
+        // setValue, so this selector's copy of the hue has to hear about it - otherwise picking in
+        // the square afterwards would put the hue back to the colour the profile already had.
+        registerValueListener(value -> {
+            if (!picking) remember();
+        });
         UIElement surface = find(colorPreview, "__color-selector_color-preview_display__");
         if (surface != null) {
             surface.addEventListener("mouseDown", this::pickFromSurface);
@@ -55,7 +63,7 @@ public class RawColorSelector extends ColorSelector {
     @Override
     public ColorSelector setValue(Integer value, boolean notify) {
         ColorSelector out = super.setValue(value, notify);
-        remember();
+        if (!picking) remember();
         return out;
     }
 
@@ -87,7 +95,12 @@ public class RawColorSelector extends ColorSelector {
             saturation = nx;
             brightness = 1.0F - ny;
         }
-        setColor(ColorUtils.HSBtoRGB(hue / 360.0F, saturation, brightness, trackedAlpha), true);
+        picking = true;
+        try {
+            setColor(ColorUtils.HSBtoRGB(hue / 360.0F, saturation, brightness, trackedAlpha), true);
+        } finally {
+            picking = false;
+        }
         // Listeners added later run first in ldlib2 (it adds them to the front of the list), so this
         // one runs before the selector's own and is the one that has to stop it: otherwise the
         // library's listener runs afterwards and writes its mis-scaled colour over this one.
@@ -99,7 +112,12 @@ public class RawColorSelector extends ColorSelector {
         UIElement bar = find(alphaSlider, "__color-selector_alpha-slider_bar__");
         if (bar == null || !isActiveInHierarchy()) return;
         float nx = Mth.clamp((event.x - bar.getPositionX()) / Math.max(1.0F, bar.getSizeWidth()), 0.0F, 1.0F);
-        setColor(ColorUtils.HSBtoRGB(trackedHue / 360.0F, trackedSaturation, trackedBrightness, nx), true);
+        picking = true;
+        try {
+            setColor(ColorUtils.HSBtoRGB(trackedHue / 360.0F, trackedSaturation, trackedBrightness, nx), true);
+        } finally {
+            picking = false;
+        }
         if ("mouseDown".equals(event.type)) event.target.startDrag(null, null);
         event.stopImmediatePropagation();
     }
