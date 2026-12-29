@@ -72,7 +72,7 @@ public final class AdminMemoryPanel {
 
     private final UIElement root = new UIElement();
     private final Label scope = new Label();
-    private final TextField filter = new TextField();
+    private final TextField filter = new RawTextField();
     private final ScrollerView list = new ScrollerView();
     private final Label status = new Label();
     /** One button for both directions: its caption says which way the click will go. */

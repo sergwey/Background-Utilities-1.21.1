@@ -59,7 +59,7 @@ public final class AdminPlayersTab {
     private final UIElement detail = new UIElement();
 
     private final Label count = new Label();
-    private final TextField filter = new TextField();
+    private final TextField filter = new RawTextField();
     private final ScrollerView players = new ScrollerView();
 
     private final Button back = new Button();

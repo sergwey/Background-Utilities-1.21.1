@@ -585,7 +585,7 @@ public final class BackUtilsMenuScreen extends ScaledScreen {
      * heard only when an alert actually arrives, which is no way to choose one.
      */
     private static UIElement alertSoundRow(Built built) {
-        TextField field = new TextField();
+        TextField field = new RawTextField();
         field.layout(l -> l.flex(1).height(14));
         field.setTextResponder(BackUtilsClientConfig::setAdminAlertSound);
 

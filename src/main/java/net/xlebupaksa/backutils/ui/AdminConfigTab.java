@@ -111,37 +111,6 @@ public final class AdminConfigTab {
      */
     private int contentWidth;
 
-    /**
-     * A field that measures and draws its text with Ember's literal mode on.
-     *
-     * <p>The formatter shows a format value's markup as the characters it is made of, but the width
-     * splitter still parses what it is given: the caret then counts characters in the typed line while
-     * the click counts them in the parsed one, and the first click lands on the wrong character. The
-     * profile editor draws its fields under the same switch for the same reason.
-     */
-    private static final class LiteralTextField extends TextField {
-
-        @Override
-        public void drawContents(GUIContext guiContext) {
-            LiteralDrawing.begin();
-            try {
-                super.drawContents(guiContext);
-            } finally {
-                LiteralDrawing.end();
-            }
-        }
-
-        @Override
-        public int getCursorUnderMouseX(double mouseX) {
-            LiteralDrawing.begin();
-            try {
-                return super.getCursorUnderMouseX(mouseX);
-            } finally {
-                LiteralDrawing.end();
-            }
-        }
-    }
-
     public AdminConfigTab() {
         build();
     }
@@ -427,7 +396,7 @@ public final class AdminConfigTab {
         indent.layout(l -> l.width(LABEL_WIDTH).height(ROW));
         row.addChild(indent);
 
-        TextField field = new LiteralTextField();
+        TextField field = new RawTextField();
         // Before the text, because setting the text measures the line to decide what part of it is
         // shown and where the caret sits; a formatter applied afterwards leaves that measurement from
         // the unformatted line, and the first click lands on a character the drawn line is not on.
@@ -525,7 +494,7 @@ public final class AdminConfigTab {
     }
 
     private TextField fieldFor(AdminConfigPayload.Row setting) {
-        TextField field = new LiteralTextField();
+        TextField field = new RawTextField();
         // The field draws its value as one literal, which Ember would parse: the tags would vanish
         // and the text would take on their formatting, leaving nothing to edit. Handing it a
         // component split so that no piece can be parsed shows the markup as it was typed.

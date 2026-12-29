@@ -939,7 +939,7 @@ public final class AdminNotesTab {
     }
 
     /** A text area that can be read-only while still being selectable and scrollable. */
-    private static final class NotesArea extends TextArea {
+    private static final class NotesArea extends RawTextArea {
         private boolean editorEditable;
 
         void setEditorEditable(boolean editable) {

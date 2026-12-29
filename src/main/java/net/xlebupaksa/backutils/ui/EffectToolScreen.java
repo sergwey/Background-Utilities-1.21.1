@@ -337,7 +337,7 @@ public final class EffectToolScreen extends ScaledScreen {
         built.renderDistance.setValue(1.0F, false);
         built.renderDistance.layout(l -> l.flex(1).height(14));
 
-        built.renderDistanceValue = new TextField();
+        built.renderDistanceValue = new RawTextField();
         built.renderDistanceValue.layout(l -> l.width(92).height(14));
         built.renderDistanceValue.setText("", false);
         // ldlib2's own error state: a validator that refuses the text paints it in the error colour —
@@ -435,7 +435,7 @@ public final class EffectToolScreen extends ScaledScreen {
 
     /** {@return a text box of the given width}, or of whatever the row has left at zero */
     private static TextField field(int width) {
-        TextField field = new TextField();
+        TextField field = new RawTextField();
         field.setText("", false);
         // Blank rather than the library's "Empty": an effect path not chosen yet is not a value.
         field.textFieldStyle(s -> s.placeholder(Component.empty()));
@@ -575,7 +575,7 @@ public final class EffectToolScreen extends ScaledScreen {
                     .textAlignVertical(Vertical.CENTER).adaptiveWidth(true));
             axis.layout(l -> l.width(AXIS_WIDTH).height(ROW));
 
-            boxes[i] = new TextField();
+            boxes[i] = new RawTextField();
             boxes[i].setText("0", false);
             boxes[i].layout(l -> l.flex(1).height(14));
             boxes[i].setTextResponder(value -> {
