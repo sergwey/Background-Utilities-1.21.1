@@ -15,6 +15,7 @@ public class BackUtilsData {
     private final MusicZoneData musicZoneData;
     private final EffectData effectData;
     private final NoteData noteData;
+    private final TabHiddenData tabHiddenData;
 
     public BackUtilsData(Path worldPath) {
         Path dbDir = worldPath.resolve("serverconfig").resolve("backutils");
@@ -32,6 +33,7 @@ public class BackUtilsData {
         this.musicZoneData = new MusicZoneData(worldPath);
         this.effectData = new EffectData(worldPath);
         this.noteData = new NoteData(worldPath);
+        this.tabHiddenData = new TabHiddenData(worldPath);
 
         try {
             initAll();
@@ -52,6 +54,7 @@ public class BackUtilsData {
         musicZoneData.initDb();
         effectData.initDb();
         noteData.initDb();
+        tabHiddenData.initDb();
     }
 
     /**
@@ -68,6 +71,7 @@ public class BackUtilsData {
         musicZoneData.close();
         effectData.close();
         noteData.close();
+        tabHiddenData.close();
     }
 
     public NameData names() { return nameData; }
@@ -78,4 +82,5 @@ public class BackUtilsData {
     public MusicZoneData musicZones() { return musicZoneData; }
     public EffectData effects() { return effectData; }
     public NoteData notes() { return noteData; }
+    public TabHiddenData tabHidden() { return tabHiddenData; }
 }

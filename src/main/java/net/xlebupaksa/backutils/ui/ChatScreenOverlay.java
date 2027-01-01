@@ -186,10 +186,15 @@ public final class ChatScreenOverlay {
         player.connection.sendCommand(command);
     }
 
-    /** Quotes a profile name for Brigadier when it contains spaces, quotes or backslashes. */
+    /**
+     * Quotes a profile name for Brigadier.
+     *
+     * <p>Always quoted, not only for spaces: an unquoted command argument may hold only
+     * {@code 0-9 A-Z a-z _ - . +}, so a name carrying a Cyrillic letter — or any other letter outside
+     * ASCII — was read as an invalid argument and choosing it from the picker failed with a command
+     * error. Between quotes the parser takes any character.
+     */
     private static String commandArgument(String value) {
-        if (value == null) return "\"\"";
-        if (value.indexOf(' ') < 0 && value.indexOf('"') < 0 && value.indexOf('\\') < 0) return value;
-        return '"' + value.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
+        return '"' + (value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"")) + '"';
     }
 }

@@ -406,7 +406,8 @@ public final class AdminConfigTab {
                 "backutils.config.palette.placeholder")));
         field.layout(l -> l.flex(1).height(14));
         field.setTextResponder(value -> set(setting.key(), paletteValue(fields)));
-        fields.add(field);
+        // The caller adds the field it gets back to the list; adding it here too put every entry in
+        // the palette twice, so saving sent each sound twice and the server refused the list.
         row.addChild(field);
 
         if (last) {
