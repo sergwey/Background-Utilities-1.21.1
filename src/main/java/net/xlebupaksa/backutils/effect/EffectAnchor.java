@@ -106,7 +106,7 @@ public final class EffectAnchor {
      *
      * <p>Looking is also what remembers: a display that has been found is one whose position is worth
      * knowing, and every caller that can see one is a caller that can say where it is — see
-     * {@link #ensure}, which is the one that has to look in the right place.
+     * {@link #groundLoaded}, which looks in the right place.
      */
     public static Entity find(ServerLevel level, String uuid) {
         UUID id = parse(uuid);
@@ -157,76 +157,20 @@ public final class EffectAnchor {
     }
 
     /**
-     * {@return the display an effect hangs off, putting a new one there when the old one has gone}
+     * {@return true when the ground the display should stand on has its entities in the level}
      *
-     * <p>A display is an entity, so it is gone after a restart and can be removed by anything that
-     * removes entities — and an accurate effect with no display has nothing to be attached to. This is
-     * how a stored effect is put back after a restart: the same display when it is still there, and a
-     * new one standing where the effect is when it is not.
-     *
-     * <p><b>A lookup that finds nothing is not the same as a display that has gone</b>, and believing
-     * otherwise cost two bugs of one kind. The first: a chunk's entities are added to the level a tick
-     * or more <em>after</em> the chunk itself is loaded — read out of
+     * <p>Asked before a missing display is believed to be gone. A chunk's entities are added to the
+     * level a tick or more after the chunk itself is loaded — read out of
      * {@code PersistentEntitySectionManager}, which queues the entities of a chunk that has become
      * visible and adds them in the next {@code processPendingLoads} — so a lookup running while the
-     * ground is arriving answers nothing about a display that is on its way, and a display made there
-     * was a second one inside the first, once per unload and load. The second: a display can be
-     * <em>moved</em>, and the row still holds where the effect was aimed, so a display an operator has
-     * taken elsewhere is neither at the coordinates a lookup uses nor at the ones a replacement would
-     * be made at.
-     *
-     * <p>Two things are therefore asked before one is made. The ground it should be standing on has to
-     * have its entities in the level — {@code areEntitiesLoaded}, which is the game's own answer to
-     * exactly that question — and the place looked in is where the display was <b>last seen</b> rather
-     * than where the row was written, because a display that has been moved is where it was moved to.
-     * What is left after both is a display whose own ground is populated and which is not in it: that
-     * is one that has gone, and its replacement stands where it did.
-     *
-     * <p>A move made while this server is running is followed, and one made before it is not: after a
-     * restart the row's own coordinates are all there is, and a replacement is made there. Nothing is
-     * lost by that — a row naming a display that is really gone is exactly the case this is for.
-     *
-     * <p>The new identity is written back to the row by the caller, which is the side that has one: an
-     * anchor nobody wrote down is an anchor the next restart looks for again, and every restart would
-     * leave another display standing in the world.
-     *
-     * @param level the level the effect is in, which is the one its row names
-     * @param uuid  the identity the row remembers, which may name nothing
-     * @param x     where the effect is, for a display that has to be made again
-     * @return the entity to attach to, or null when there is nothing to attach to yet
+     * ground is arriving answers nothing about a display that is on its way. The place asked about
+     * is where the display was last seen rather than where the row was written, because a display an
+     * operator has moved is where it was moved to.
      */
-    public static Entity ensure(ServerLevel level, String uuid, double x, double y, double z) {
-        return ensure(level, uuid, x, y, z, 0.0F, 0.0F);
-    }
-
-    /** {@return the display an effect hangs off, making one with the placement's facing if needed} */
-    public static Entity ensure(ServerLevel level, String uuid, double x, double y, double z,
-                                float yaw, float pitch) {
-        Entity existing = find(level, uuid);
-        if (existing != null) {
-            // A display made before accurate anchors carried a facing has no yaw or pitch, and an
-            // entity that has been moved may have been turned; the placement's own aim is the one
-            // the auto-rotation is computed from.
-            existing.setYRot(yaw);
-            existing.setXRot(pitch);
-            existing.setOldPosAndRot();
-            return existing;
-        }
-
+    public static boolean groundLoaded(ServerLevel level, String uuid, double x, double y, double z) {
         Vec3 want = lastSeen(uuid);
         if (want == null) want = new Vec3(x, y, z);
-
-        // Asked of the ground the display should be standing on, before anything is concluded from not
-        // finding it: a chunk whose entities are not in the level yet answers nothing, and nothing is
-        // what is returned. The effect is not lost by that — it arrives with the display, which is
-        // tracked the moment it exists and re-sent then.
-        if (!level.areEntitiesLoaded(new ChunkPos(BlockPos.containing(want.x, want.y, want.z))
-                .toLong())) {
-            return null;
-        }
-
-        UUID placed = place(level, want.x, want.y, want.z, yaw, pitch);
-        return placed == null ? null : find(level, placed.toString());
+        return level.areEntitiesLoaded(new ChunkPos(BlockPos.containing(want.x, want.y, want.z)).toLong());
     }
 
     /** {@return where a display was last seen}, or null when this session has not seen it */

@@ -142,7 +142,7 @@ public class EffectReplay {
     public void onServerStopping(ServerStoppingEvent event) {
         waiting.clear();
         // Where the anchors were last seen is this session's knowledge, and a session that is over has
-        // none: see EffectAnchor.ensure, which would otherwise look where a display of a world that is
+        // none: see EffectAnchor.lastSeen, which would otherwise point at a display of a world that is
         // no longer loaded stood.
         EffectAnchor.clear();
     }
@@ -175,10 +175,10 @@ public class EffectReplay {
      *
      * <p><b>A row this cannot send is not a row that is lost.</b> A chunk is sent to a player as soon
      * as it is loaded, and its entities join the level a tick or more later, so an accurate effect
-     * whose ground has only just arrived has no display to attach to yet — and {@link EffectAnchor#ensure}
-     * answers nothing rather than making one (see there for what making one cost). The effect is sent
-     * the moment its display exists, which is what {@link #onStartTracking} is for: a display that has
-     * been added to the level is tracked, and being tracked is what brings its effect out.
+     * whose ground has only just arrived has no display to attach to yet — {@link EffectAnchor#groundLoaded}
+     * says so and the row is left for the tracking path, which sends the effect the moment its
+     * display exists: a display that has been added to the level is tracked, and being tracked is
+     * what brings its effect out.
      */
     private static void sendIn(ServerPlayer player, ServerLevel level, ChunkPos chunk) {
         if (player == null || level == null || BackUtils.data() == null) return;
@@ -282,11 +282,22 @@ public class EffectReplay {
             if (entity == null) return;
             target = entity.getId();
         } else if (effect.anchorUuid() != null && !effect.anchorUuid().isBlank()) {
-            Entity display = EffectAnchor.ensure(level, effect.anchorUuid(), where.centreX(),
-                    where.centreY(), where.centreZ(), where.yaw(), where.pitch());
-            if (display == null) return;
-            if (!display.getUUID().toString().equals(effect.anchorUuid())) {
-                store.updateAnchor(effect.id(), display.getUUID().toString());
+            // The display is the entity an accurate effect is on, and an entity that is gone is
+            // gone: the effect goes with it rather than a new display being put up where it last
+            // stood. That is what used to happen on the next replay after a tool like Axiom deleted
+            // the display — the effect came back at its last place after a relogin. A display that
+            // is only missing because its ground is still arriving is waited for: the tracking path
+            // brings the effect out when the display does.
+            Entity display = EffectAnchor.find(level, effect.anchorUuid());
+            if (display == null) {
+                if (EffectAnchor.groundLoaded(level, effect.anchorUuid(), where.centreX(),
+                        where.centreY(), where.centreZ())) {
+                    MinecraftServer server = player.getServer();
+                    if (server != null && BackUtils.data() != null) {
+                        EffectToolNetwork.forget(server, BackUtils.data().effects(), effect.id());
+                    }
+                }
+                return;
             }
             target = display.getId();
         }

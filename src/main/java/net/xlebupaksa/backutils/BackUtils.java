@@ -31,6 +31,7 @@ import net.xlebupaksa.backutils.item.Unplaceable;
 import net.xlebupaksa.backutils.log.LogCommands;
 import net.xlebupaksa.backutils.log.HiddenRollTicker;
 import net.xlebupaksa.backutils.log.RoleplayLogTicker;
+import net.xlebupaksa.backutils.effect.EffectCleanup;
 import net.xlebupaksa.backutils.effect.EffectReplay;
 import net.xlebupaksa.backutils.effect.EffectTicker;
 import net.xlebupaksa.backutils.freeze.FreezeState;
@@ -95,6 +96,8 @@ public class BackUtils {
         NeoForge.EVENT_BUS.register(new MusicZoneTicker());
         // The effects that have run out of the time their tool gave them.
         NeoForge.EVENT_BUS.register(new EffectTicker());
+        // An effect whose entity is gone for good (killed, discarded) goes with it.
+        NeoForge.EVENT_BUS.register(new EffectCleanup());
         // The effects a player was not there to be told about.
         NeoForge.EVENT_BUS.register(new EffectReplay());
         // Holding a player still, and refusing what they would otherwise do while held.
