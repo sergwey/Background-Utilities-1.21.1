@@ -254,6 +254,7 @@
   "backutils.effect_tool.label.lifetime": "Время жизни, тики",
   "backutils.effect_tool.label.mode": "Режим",
   "backutils.effect_tool.label.offset": "Смещение, блоки",
+  "backutils.effect_tool.effects.no_match": "Нет подходящих эффектов",
   "backutils.effect_tool.label.path": "Путь эффекта",
   "backutils.effect_tool.label.render_distance": "Дистанция отрисовки",
   "backutils.effect_tool.label.rotation": "Поворот, градусы",

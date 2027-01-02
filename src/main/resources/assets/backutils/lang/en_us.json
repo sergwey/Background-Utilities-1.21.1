@@ -254,6 +254,7 @@
   "backutils.effect_tool.label.lifetime": "Lifetime, ticks",
   "backutils.effect_tool.label.mode": "Mode",
   "backutils.effect_tool.label.offset": "Offset, blocks",
+  "backutils.effect_tool.effects.no_match": "No effect matches",
   "backutils.effect_tool.label.path": "Effect path",
   "backutils.effect_tool.label.render_distance": "Render distance",
   "backutils.effect_tool.label.rotation": "Rotation, degrees",

@@ -1,12 +1,15 @@
 package net.xlebupaksa.backutils.ui;
 
+import com.lowdragmc.lowdraglib2.gui.ColorPattern;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.Vertical;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Selector;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Slider;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextElement;
@@ -16,6 +19,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import dev.vfyjxf.taffy.style.AlignContent;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
+import dev.vfyjxf.taffy.style.TaffyPosition;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -34,9 +38,12 @@ import net.xlebupaksa.backutils.item.EffectToolPlacement;
 import net.xlebupaksa.backutils.network.EffectToolConfigPayload;
 import net.xlebupaksa.backutils.network.EffectToolFeedbackPayload;
 import net.xlebupaksa.backutils.network.EffectToolNetwork;
+import org.joml.Vector2f;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
@@ -72,8 +79,10 @@ public final class EffectToolScreen extends ScaledScreen {
     private static final int LABEL_WIDTH = 118;
     /** Room for "z" beside a pair of boxes: three of them share the width the panel has left. */
     private static final int AXIS_WIDTH = 8;
-    /** How wide the dropdown of available effects is, which the path box shares its row with. */
-    private static final int EFFECTS_WIDTH = 108;
+    /** Rows the effect list under the path box shows before it starts scrolling. */
+    private static final int EFFECT_ROWS = 8;
+    private static final int EFFECT_ROW_H = 14;
+    private static final int EFFECT_POPUP_BG = 0xF0141A24;
 
     /**
      * How wide the number box and the switch beside it are, in the two rows that have both.
@@ -134,13 +143,6 @@ public final class EffectToolScreen extends ScaledScreen {
          * thousand of them.
          */
         TextField renderDistanceValue;
-        /**
-         * The effects this client has, offered beside the path box.
-         *
-         * <p>Hidden when there are none, which is what a client without Photon has: a dropdown over
-         * no effects would be a control that does nothing, and the box beside it is still typable.
-         */
-        Selector<String> effects;
         TextField[] scale = new TextField[3];
         TextField[] rotation = new TextField[3];
         TextField[] offset = new TextField[3];
@@ -174,6 +176,14 @@ public final class EffectToolScreen extends ScaledScreen {
     /** True while an edit waits for the server, with the time it was sent to measure that wait. */
     private boolean waitingForAnswer;
     private long askedAt;
+    /** Every effect this client has, from its own resources; the list the path box offers. */
+    private List<String> clientEffects = List.of();
+    /** The list of effects showing under the path box, or null when it is closed. */
+    private UIElement effectsPopup;
+    /** The effects the list is showing now, which Enter picks the first of. */
+    private List<String> effectMatches = List.of();
+    /** The height the list was last laid out at, so it can be kept on screen when placed. */
+    private float effectsPopupHeight;
 
     private EffectToolScreen(Built built) {
         super(Component.translatable("backutils.effect_tool.screen.title"));
@@ -290,17 +300,29 @@ public final class EffectToolScreen extends ScaledScreen {
             instance.refreshStatus();
         });
 
+        // The path box is its own list: clicking it drops the effects this client has underneath it,
+        // and what is typed in the box filters them. One control instead of a box with a library
+        // dropdown beside it — the popup is drawn here, under the box it belongs to, rather than
+        // relying on a dialog the library floats over the screen.
         built.path = field(0);
-
-        // The list of effects this client has, beside the box it fills. A selector rather than a
-        // completion popup of our own: it is the control the screen already uses for the mode and
-        // the auto-rotation, and it offers exactly what it holds.
-        built.effects = new Selector<>();
-        built.effects.layout(l -> l.width(EFFECTS_WIDTH).height(14));
-        built.effects.setOnValueChanged(id -> {
+        built.path.setTextResponder(value -> {
             if (instance == null) return;
-            built.path.setText(id, false);
             instance.refreshStatus();
+            instance.refreshEffectMatches();
+        });
+        built.path.addEventListener("mouseDown", event -> {
+            if (event.button == 0 && instance != null) instance.openEffects();
+        });
+        built.path.addEventListener("keyDown", event -> {
+            if (instance == null) return;
+            if (event.keyCode == GLFW.GLFW_KEY_ESCAPE && instance.effectsPopup != null) {
+                instance.closeEffects();
+                event.stopPropagation();
+            } else if (event.keyCode == GLFW.GLFW_KEY_ENTER && instance.effectsPopup != null
+                    && !instance.effectMatches.isEmpty()) {
+                instance.pickEffect(instance.effectMatches.getFirst());
+                event.stopPropagation();
+            }
         });
 
         UIElement scaleRow = tripletRow(built, "backutils.effect_tool.label.scale", built.scale, null);
@@ -407,7 +429,7 @@ public final class EffectToolScreen extends ScaledScreen {
                         built.infinite, "backutils.effect_tool.tip.lifetime"),
                 switchRow(built, "backutils.effect_tool.label.distance", built.distance, built.reach,
                         "backutils.effect_tool.tip.distance"),
-                pairRow(built, "backutils.effect_tool.label.path", built.path, built.effects),
+                pathRow(built),
                 scaleRow, rotationRow, offsetRow,
                 labelled(built, "backutils.effect_tool.label.force_death", built.forceDeath),
                 labelled(built, "backutils.effect_tool.label.delay", built.delay,
@@ -420,6 +442,21 @@ public final class EffectToolScreen extends ScaledScreen {
                 .justifyContent(AlignContent.CENTER)
                 .alignItems(AlignItems.CENTER));
         built.root.addChild(built.panel);
+
+        // A click anywhere but the box or the list closes the list, the way any dropdown on a page.
+        built.root.addEventListener("mouseDown", event -> {
+            if (instance == null || instance.effectsPopup == null) return;
+            if (contains(built.path, event.target) || contains(instance.effectsPopup, event.target)) return;
+            instance.closeEffects();
+        });
+    }
+
+    /** {@return true when {@code node} is {@code ancestor} or hangs below it} */
+    private static boolean contains(UIElement ancestor, UIElement node) {
+        for (UIElement at = node; at != null; at = at.getParent()) {
+            if (at == ancestor) return true;
+        }
+        return false;
     }
 
     /** {@return the height of the panel}, as the sum of the rows it shows */
@@ -511,10 +548,25 @@ public final class EffectToolScreen extends ScaledScreen {
         return controlRow(built, key, control, new UIElement().layout(l -> l.flex(1)), tipKey);
     }
 
-    /** {@return a row whose control is followed by a second control}, used by the path box */
-    private static UIElement pairRow(Built built, String key, UIElement control,
-                                     UIElement trailing) {
-        return controlRow(built, key, control, trailing);
+    /**
+     * {@return the path box's row}, the caption and the box taking all the room the row has
+     *
+     * <p>A row of its own rather than {@link #labelled}: that one leaves half the row to an empty
+     * spacer, for the controls that are meant to be half-width. The box here is the list's anchor,
+     * and the list is as wide as the box, so every pixel the box has is a pixel of effect id that
+     * can be read.
+     */
+    private static UIElement pathRow(Built built) {
+        UIElement row = new UIElement();
+        row.layout(l -> l.widthPercent(100).height(ROW)
+                .flexDirection(FlexDirection.ROW).alignItems(AlignItems.CENTER).gapAll(GAP));
+        Label label = new Label();
+        translated(built, label, "backutils.effect_tool.label.path");
+        label.textStyle(t -> t.fontSize(9f).textColor(PLAIN).textShadow(false)
+                .textAlignVertical(Vertical.CENTER).adaptiveWidth(false));
+        label.layout(l -> l.width(LABEL_WIDTH).height(ROW));
+        row.addChildren(label, built.path);
+        return row;
     }
 
     /**
@@ -970,9 +1022,9 @@ public final class EffectToolScreen extends ScaledScreen {
         built.autoRotate.setDisplay(true);
         built.renderDistance.setDisplay(true);
         refreshAutoRotateAvailability();
-        // The list is a way of filling the path box in, so it goes with the boxes: refreshEffects is
-        // what decides whether this client has any effects to offer at all.
-        built.effects.setDisplay(!built.effects.getCandidates().isEmpty());
+        // The list belongs to the path box and shows only while it is open; a screen that stops
+        // showing a tool must not leave it hanging over the panel.
+        closeEffects();
     }
 
     /**
@@ -990,39 +1042,157 @@ public final class EffectToolScreen extends ScaledScreen {
     }
 
     /**
-     * Offers the effects this client has beside the path box.
+     * Reads the effects this client has, which is the list the path box offers under itself.
      *
-     * <p>The tool's stored path becomes the dropdown's own selection when the list is built, so the
-     * list does not open showing one effect while the box holds another. A path typed by hand
-     * afterwards joins the candidates for as long as it is held, so the list never shows an effect
-     * the box could not be set back to — an entry the dropdown already shows is one that cannot be
-     * picked again.
-     *
-     * <p>A tool that names no effect yet is offered the first one this client has. The path is the
-     * one setting a tool cannot work without, so the box is filled in rather than left empty beside a
-     * list: what is written is visible in the box, and Apply is still the operator's to press.
+     * <p>The list comes from the client's own resources through {@link PhotonFx#listEffects()}, so
+     * what an operator can pick is exactly what this client could draw; a client without Photon has
+     * none and is left with a path box that is still typable. A tool that names no effect yet is
+     * offered the first one this client has, because the path is the one setting a tool cannot work
+     * without: what is written is visible in the box, and Apply is still the operator's to press.
      */
     private void refreshEffects() {
         List<String> candidates = new ArrayList<>();
         for (ResourceLocation id : PhotonFx.listEffects()) {
             candidates.add(id.toString());
         }
+        clientEffects = candidates;
         if (candidates.isEmpty() || tool().isEmpty()) {
-            built.effects.setDisplay(false);
+            closeEffects();
             return;
         }
 
         String current = built.path.getText();
         if (current == null || current.isBlank()) {
-            current = candidates.get(0);
+            current = candidates.getFirst();
             built.path.setText(current, false);
-        } else if (!candidates.contains(current)) {
-            candidates.add(0, current);
+        }
+        if (effectsPopup != null) refreshEffectMatches();
+    }
+
+    /**
+     * Shows the effects this client has under the path box, or keeps the list already showing and
+     * narrows it to what the box holds.
+     */
+    private void openEffects() {
+        if (clientEffects.isEmpty() || tool().isEmpty()) return;
+        if (effectsPopup == null) {
+            ModularUI mui = built.ui;
+            if (mui == null) return;
+            effectsPopup = new UIElement();
+            effectsPopup.style(s -> s.background(new ColorRectTexture(EFFECT_POPUP_BG)).zIndex(60));
+            effectsPopup.layout(l -> l.positionType(TaffyPosition.ABSOLUTE).paddingAll(2));
+            mui.ui.rootElement.addChild(effectsPopup);
+            // A click on the box offers everything this client has; what is typed afterwards is
+            // what narrows it. Filtering by the text already in the box would open the list on the
+            // one effect the tool holds and hide every other.
+            showEffects(clientEffects);
+            return;
+        }
+        refreshEffectMatches();
+    }
+
+    /**
+     * Fills the list with the effects whose id holds what the box holds.
+     *
+     * <p>The matching is done here, on the client, because the list itself is the client's: the
+     * server never knows which effects this screen can draw. An empty box offers every effect, which
+     * is what makes a click on it the whole catalogue.
+     */
+    private void refreshEffectMatches() {
+        if (effectsPopup == null) return;
+        String typed = built.path.getText();
+        String query = typed == null ? "" : typed.trim().toLowerCase(Locale.ROOT);
+        List<String> matches = new ArrayList<>();
+        for (String id : clientEffects) {
+            if (query.isEmpty() || id.toLowerCase(Locale.ROOT).contains(query)) matches.add(id);
+        }
+        showEffects(matches);
+    }
+
+    /** Lays the list out with the effects given, scrolling past {@link #EFFECT_ROWS} of them. */
+    private void showEffects(List<String> matches) {
+        if (effectsPopup == null) return;
+        effectMatches = List.copyOf(matches);
+        effectsPopup.clearAllChildren();
+        UIElement list = new UIElement();
+        list.layout(l -> l.widthPercent(100).flexDirection(FlexDirection.COLUMN).gapAll(1));
+        if (matches.isEmpty()) {
+            Label none = new Label();
+            translated(built, none, "backutils.effect_tool.effects.no_match");
+            none.textStyle(t -> t.fontSize(9f).textColor(MUTED).textShadow(false)
+                    .textAlignVertical(Vertical.CENTER).adaptiveWidth(true));
+            none.layout(l -> l.widthPercent(100).height(EFFECT_ROW_H));
+            list.addChild(none);
+        } else {
+            for (String id : matches) list.addChild(effectRow(id));
         }
 
-        built.effects.setDisplay(true);
-        built.effects.setCandidates(candidates);
-        built.effects.setSelected(current, false);
+        int shown = Math.min(Math.max(matches.size(), 1), EFFECT_ROWS);
+        effectsPopupHeight = 4.0F + shown * (EFFECT_ROW_H + 1);
+        if (matches.size() > EFFECT_ROWS) {
+            ScrollerView view = new ScrollerView();
+            view.layout(l -> l.widthPercent(100).height(EFFECT_ROWS * (EFFECT_ROW_H + 1)));
+            view.verticalScroller.headButton.setDisplay(false);
+            view.verticalScroller.tailButton.setDisplay(false);
+            view.horizontalScroller.headButton.setDisplay(false);
+            view.horizontalScroller.tailButton.setDisplay(false);
+            view.viewPort.style(s -> s.background(IGuiTexture.EMPTY));
+            view.addScrollViewChild(list);
+            effectsPopup.addChild(view);
+        } else {
+            effectsPopup.addChild(list);
+        }
+        positionEffectsPopup();
+    }
+
+    /** {@return one clickable effect of the list} */
+    private UIElement effectRow(String id) {
+        Button row = new Button();
+        row.setText(id, false);
+        row.layout(l -> l.widthPercent(100).height(EFFECT_ROW_H));
+        row.buttonStyle(s -> s.baseTexture(IGuiTexture.EMPTY).hoverTexture(ColorPattern.T_GRAY.rectTexture()));
+        row.setOnClick(event -> pickEffect(id));
+        return row;
+    }
+
+    /** Puts the chosen effect into the box and closes the list. */
+    private void pickEffect(String id) {
+        closeEffects();
+        built.path.setText(id, true);
+        refreshStatus();
+    }
+
+    /** Closes the effect list, if it is showing. */
+    private void closeEffects() {
+        if (effectsPopup == null) return;
+        UIElement parent = effectsPopup.getParent();
+        if (parent != null) parent.removeChild(effectsPopup);
+        effectsPopup = null;
+        effectMatches = List.of();
+        effectsPopupHeight = 0.0F;
+    }
+
+    /**
+     * Places the list under the path box, at the box's own left edge and no wider than it, and keeps
+     * it on screen: the list is drawn above the panel, and on a short window its lower rows would
+     * otherwise fall off the bottom.
+     */
+    private void positionEffectsPopup() {
+        if (effectsPopup == null) return;
+        ModularUI mui = built.ui;
+        if (mui == null) return;
+        UIElement root = mui.ui.rootElement;
+        UIElement box = built.path;
+        float bottom = box.getPositionY() + box.getSizeHeight();
+        Vector2f start = root.worldToLocalLayoutOffset(
+                box.localToWorld(new Vector2f(box.getPositionX(), bottom + 1.0F)));
+        Vector2f end = root.worldToLocalLayoutOffset(
+                box.localToWorld(new Vector2f(box.getPositionX() + box.getSizeWidth(), bottom + 1.0F)));
+        float width = Math.max(80.0F, end.x - start.x);
+        float height = effectsPopupHeight;
+        float left = Math.max(0.0F, Math.min(start.x, mui.getScreenWidth() - width));
+        float top = Math.max(0.0F, Math.min(start.y, mui.getScreenHeight() - height));
+        effectsPopup.layout(l -> l.left(left).top(top).width(width).height(height));
     }
 
     private void refreshStatus() {
@@ -1061,6 +1231,7 @@ public final class EffectToolScreen extends ScaledScreen {
     @Override
     public void init() {
         clampCanvas();
+        closeEffects();
         applyTexts(built);
         int panelWidth = Math.min(PANEL_WIDTH, Math.max(200, this.width - 20));
         int panelHeight = Math.min(panelHeight(), Math.max(120, this.height - 20));
@@ -1088,6 +1259,19 @@ public final class EffectToolScreen extends ScaledScreen {
         return false;
     }
 
+    /**
+     * Closes the effect list on Escape before the screen hears the key: the key that closes a list
+     * is not the key that throws away the edits made in the boxes beside it.
+     */
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && effectsPopup != null) {
+            closeEffects();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
     /** Paints the dim behind the panel and nothing else, so the blurred world never shows. */
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
@@ -1103,6 +1287,7 @@ public final class EffectToolScreen extends ScaledScreen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
+        positionEffectsPopup();
         if (waitingForAnswer && System.nanoTime() - askedAt > ANSWER_NANOS) {
             waitingForAnswer = false;
             setStatus(Text.of("backutils.effect_tool.status.no_answer"), WARNING);
